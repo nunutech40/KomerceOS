@@ -58,8 +58,17 @@ class _WithdrawalPageState extends State<WithdrawalPage> {
   /// A previous withdrawal is still waiting for approval: amount in process
   /// from `balance_analytics`, `withdraw_possibilites == 0` from the nominal
   /// check, or a 400 from the request. Komship web blocks "Ajukan" then.
+  bool get _exceedsBalance =>
+      _nominalCheck != null &&
+      _checkedNominal == _value &&
+      _value > _nominalCheck!.balance;
+
   bool get _queued =>
-      _pending > 0 || _queuedByServer || _nominalCheck?.possible == false;
+      _pending > 0 ||
+      _queuedByServer ||
+      (_nominalCheck?.possible == false &&
+          !_blockedByIdeal &&
+          !_exceedsBalance);
 
   int get _balance =>
       context.read<SuperappProfileBloc>().state.displaySaldo ?? 0;
@@ -599,7 +608,8 @@ class _WithdrawalPageState extends State<WithdrawalPage> {
                 child: ElevatedButton(
                   onPressed: _submitting
                       ? null
-                      : _queued && !_loading
+                      : (_queued || (_blockedByIdeal && _bank != null)) &&
+                              !_loading
                           ? _showBalanceNotice
                           : _valid
                               ? _submit
