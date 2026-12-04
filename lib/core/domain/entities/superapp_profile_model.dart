@@ -78,6 +78,7 @@ class SuperappProfileModel extends Equatable {
   final String? accountStatus;
   final bool? isKtpVerified;
   final int? verificationKtpStatus;
+  final bool? partnerIsTrackingSales;
 
   // Sub-data
   final List<ProductMailVerificationModel> productMailVerifications;
@@ -109,6 +110,7 @@ class SuperappProfileModel extends Equatable {
     this.accountStatus,
     this.isKtpVerified,
     this.verificationKtpStatus,
+    this.partnerIsTrackingSales,
     this.productMailVerifications = const [],
     this.userLevels = const [],
     this.businessProfile,
@@ -158,6 +160,7 @@ class SuperappProfileModel extends Equatable {
     String? accountStatus,
     bool? isKtpVerified,
     int? verificationKtpStatus,
+    bool? partnerIsTrackingSales,
     List<ProductMailVerificationModel>? productMailVerifications,
     List<UserLevelModel>? userLevels,
     BusinessProfileModel? businessProfile,
@@ -188,6 +191,8 @@ class SuperappProfileModel extends Equatable {
       isKtpVerified: isKtpVerified ?? this.isKtpVerified,
       verificationKtpStatus:
           verificationKtpStatus ?? this.verificationKtpStatus,
+      partnerIsTrackingSales:
+          partnerIsTrackingSales ?? this.partnerIsTrackingSales,
       productMailVerifications:
           productMailVerifications ?? this.productMailVerifications,
       userLevels: userLevels ?? this.userLevels,
@@ -221,6 +226,7 @@ class SuperappProfileModel extends Equatable {
         accountStatus,
         isKtpVerified,
         verificationKtpStatus,
+        partnerIsTrackingSales,
         productMailVerifications,
         userLevels,
         businessProfile,

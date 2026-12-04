@@ -1,0 +1,689 @@
+import 'package:flutter/material.dart';
+import 'package:komtim_partner/common/global/design_system/design_system.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_status_badge.dart';
+
+class KendalaFilterData {
+  const KendalaFilterData({
+    this.selectedCouriers = const {},
+    this.selectedTicketTypes = const {},
+    this.selectedTicketStatuses = const {},
+    this.startDate,
+    this.endDate,
+    this.selectedSoldBy = const {},
+  });
+
+  final Set<String> selectedCouriers;
+  final Set<String> selectedTicketTypes;
+  final Set<KendalaTicketStatus> selectedTicketStatuses;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final Set<String> selectedSoldBy;
+
+  bool get hasActiveFilter =>
+      selectedCouriers.isNotEmpty ||
+      selectedTicketTypes.isNotEmpty ||
+      selectedTicketStatuses.isNotEmpty ||
+      startDate != null ||
+      endDate != null ||
+      selectedSoldBy.isNotEmpty;
+
+  KendalaFilterData copyWith({
+    Set<String>? selectedCouriers,
+    Set<String>? selectedTicketTypes,
+    Set<KendalaTicketStatus>? selectedTicketStatuses,
+    DateTime? startDate,
+    bool clearStartDate = false,
+    DateTime? endDate,
+    bool clearEndDate = false,
+    Set<String>? selectedSoldBy,
+  }) {
+    return KendalaFilterData(
+      selectedCouriers: selectedCouriers ?? this.selectedCouriers,
+      selectedTicketTypes: selectedTicketTypes ?? this.selectedTicketTypes,
+      selectedTicketStatuses:
+          selectedTicketStatuses ?? this.selectedTicketStatuses,
+      startDate: clearStartDate ? null : (startDate ?? this.startDate),
+      endDate: clearEndDate ? null : (endDate ?? this.endDate),
+      selectedSoldBy: selectedSoldBy ?? this.selectedSoldBy,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is KendalaFilterData &&
+        _setEquals(other.selectedCouriers, selectedCouriers) &&
+        _setEquals(other.selectedTicketTypes, selectedTicketTypes) &&
+        _setEquals(other.selectedTicketStatuses, selectedTicketStatuses) &&
+        other.startDate == startDate &&
+        other.endDate == endDate &&
+        _setEquals(other.selectedSoldBy, selectedSoldBy);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        Object.hashAll(selectedCouriers),
+        Object.hashAll(selectedTicketTypes),
+        Object.hashAll(selectedTicketStatuses),
+        startDate,
+        endDate,
+        Object.hashAll(selectedSoldBy),
+      );
+}
+
+bool _setEquals<T>(Set<T> a, Set<T> b) {
+  if (a.length != b.length) return false;
+  return a.containsAll(b);
+}
+
+enum _ExpandedFilterSection {
+  courier,
+  ticketType,
+  ticketStatus,
+  soldBy,
+}
+
+class KendalaFilterBottomSheet extends StatefulWidget {
+  const KendalaFilterBottomSheet({
+    super.key,
+    required this.initialFilter,
+    this.showSoldBy = true,
+  });
+
+  final KendalaFilterData initialFilter;
+  final bool showSoldBy;
+
+  static Future<KendalaFilterData?> show(
+    BuildContext context, {
+    required KendalaFilterData initialFilter,
+    bool showSoldBy = true,
+  }) {
+    return showModalBottomSheet<KendalaFilterData>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => KendalaFilterBottomSheet(
+        initialFilter: initialFilter,
+        showSoldBy: showSoldBy,
+      ),
+    );
+  }
+
+  @override
+  State<KendalaFilterBottomSheet> createState() =>
+      _KendalaFilterBottomSheetState();
+}
+
+class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
+  static const List<String> _courierOptions = [
+    'ID Express',
+    'JNE Express',
+    'SAP Express',
+    'J&T Express',
+  ];
+
+  static const List<String> _ticketTypeOptions = [
+    'Salah Kirim',
+    'Paket Hilang',
+    'Paket Rusak',
+    'Penerima Tidak Order',
+    'Permintaan Pengiriman Ulang',
+    'Perubahan Alamat Pelanggan',
+  ];
+
+  static const List<String> _soldByOptions = [
+    'Johnathan Schroeder',
+    'Calvin Gutkowski',
+    'Alonzo Hahn',
+  ];
+
+  late KendalaFilterData _draftFilter;
+  _ExpandedFilterSection? _expandedSection;
+
+  @override
+  void initState() {
+    super.initState();
+    _draftFilter = widget.initialFilter;
+  }
+
+  void _toggleSection(_ExpandedFilterSection section) {
+    setState(() {
+      _expandedSection = _expandedSection == section ? null : section;
+    });
+  }
+
+  void _toggleStringOption(
+    Set<String> current,
+    String value,
+    ValueChanged<Set<String>> onUpdated,
+  ) {
+    final next = Set<String>.from(current);
+    if (!next.add(value)) {
+      next.remove(value);
+    }
+    onUpdated(next);
+  }
+
+  void _toggleStatusOption(KendalaTicketStatus value) {
+    final next = Set<KendalaTicketStatus>.from(
+      _draftFilter.selectedTicketStatuses,
+    );
+    if (!next.add(value)) {
+      next.remove(value);
+    }
+    setState(() {
+      _draftFilter = _draftFilter.copyWith(selectedTicketStatuses: next);
+    });
+  }
+
+  Future<void> _pickDate({required bool isStart}) async {
+    final now = DateTime.now();
+    final initial = isStart
+        ? (_draftFilter.startDate ?? now)
+        : (_draftFilter.endDate ?? _draftFilter.startDate ?? now);
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 2),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primaryBase,
+              onPrimary: AppColors.alwaysWhite,
+              onSurface: AppColors.black0A0A,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isStart) {
+        final shouldClearEnd =
+            _draftFilter.endDate != null && picked.isAfter(_draftFilter.endDate!);
+        _draftFilter = _draftFilter.copyWith(
+          startDate: picked,
+          clearEndDate: shouldClearEnd,
+        );
+      } else {
+        _draftFilter = _draftFilter.copyWith(endDate: picked);
+      }
+    });
+  }
+
+  void _handleResetDraft() {
+    setState(() {
+      _draftFilter = const KendalaFilterData();
+      _expandedSection = null;
+    });
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return 'tgl/bln/thn';
+    final d = date.day.toString().padLeft(2, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final y = date.year.toString();
+    return '$d/$m/$y';
+  }
+
+  String _courierDisplayText() {
+    final count = _draftFilter.selectedCouriers.length;
+    if (count == 0) return 'Semua';
+    if (count == 1) return _draftFilter.selectedCouriers.first;
+    return '($count) Ekspedisi Terpilih';
+  }
+
+  String _ticketTypeDisplayText() {
+    final count = _draftFilter.selectedTicketTypes.length;
+    if (count == 0) return 'Semua';
+    if (count == 1) return _draftFilter.selectedTicketTypes.first;
+    return '($count) Jenis Tiket Terpilih';
+  }
+
+  String _ticketStatusDisplayText() {
+    final count = _draftFilter.selectedTicketStatuses.length;
+    if (count == 0) return 'Semua';
+    if (count == 1) return _draftFilter.selectedTicketStatuses.first.label;
+    return '($count) Status Tiket Terpilih';
+  }
+
+  String _soldByDisplayText() {
+    final count = _draftFilter.selectedSoldBy.length;
+    if (count == 0) return 'Pilih Customer Service';
+    if (count == 1) return _draftFilter.selectedSoldBy.first;
+    return '($count) Customer Service Terpilih';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewPadding.bottom;
+    final canReset = _draftFilter.hasActiveFilter;
+    final canApply =
+        _draftFilter.hasActiveFilter || _draftFilter != widget.initialFilter;
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.88,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.bgPopup,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        border: Border.all(color: AppColors.alwaysWhite, width: 1),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: 36),
+                Expanded(
+                  child: Text(
+                    'Filter',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.headingXs.copyWith(
+                      color: AppColors.black0A0A,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => Navigator.of(context).pop(),
+                  borderRadius: BorderRadius.circular(100),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(
+                      color: AppColors.alwaysWhite,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: AppColors.grey700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.md,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pengiriman',
+                    style: AppTypography.bodyMdSemiBold.copyWith(
+                      color: AppColors.black0A0A,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _MultiSelectDropdownField<String>(
+                    label: 'Ekspedisi',
+                    displayText: _courierDisplayText(),
+                    expandedHint: 'Pilih atau Cari Ekspedisi',
+                    hasSelection: _draftFilter.selectedCouriers.isNotEmpty,
+                    isExpanded:
+                        _expandedSection == _ExpandedFilterSection.courier,
+                    options: _courierOptions,
+                    isSelected: (item) =>
+                        _draftFilter.selectedCouriers.contains(item),
+                    optionLabel: (item) => item,
+                    onHeaderTap: () =>
+                        _toggleSection(_ExpandedFilterSection.courier),
+                    onOptionTap: (item) => _toggleStringOption(
+                      _draftFilter.selectedCouriers,
+                      item,
+                      (next) => setState(() {
+                        _draftFilter =
+                            _draftFilter.copyWith(selectedCouriers: next);
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md3),
+                  _MultiSelectDropdownField<String>(
+                    label: 'Jenis Tiket',
+                    displayText: _ticketTypeDisplayText(),
+                    expandedHint: 'Pilih atau Cari Jenis Tiket',
+                    hasSelection: _draftFilter.selectedTicketTypes.isNotEmpty,
+                    isExpanded:
+                        _expandedSection == _ExpandedFilterSection.ticketType,
+                    options: _ticketTypeOptions,
+                    isSelected: (item) =>
+                        _draftFilter.selectedTicketTypes.contains(item),
+                    optionLabel: (item) => item,
+                    onHeaderTap: () =>
+                        _toggleSection(_ExpandedFilterSection.ticketType),
+                    onOptionTap: (item) => _toggleStringOption(
+                      _draftFilter.selectedTicketTypes,
+                      item,
+                      (next) => setState(() {
+                        _draftFilter =
+                            _draftFilter.copyWith(selectedTicketTypes: next);
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md3),
+                  _MultiSelectDropdownField<KendalaTicketStatus>(
+                    label: 'Status Tiket',
+                    displayText: _ticketStatusDisplayText(),
+                    expandedHint: 'Pilih atau Cari Status Tiket',
+                    hasSelection:
+                        _draftFilter.selectedTicketStatuses.isNotEmpty,
+                    isExpanded:
+                        _expandedSection == _ExpandedFilterSection.ticketStatus,
+                    options: KendalaTicketStatus.values,
+                    isSelected: (item) =>
+                        _draftFilter.selectedTicketStatuses.contains(item),
+                    optionLabel: (item) => item.label,
+                    onHeaderTap: () =>
+                        _toggleSection(_ExpandedFilterSection.ticketStatus),
+                    onOptionTap: _toggleStatusOption,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'Waktu',
+                    style: AppTypography.bodyMdSemiBold.copyWith(
+                      color: AppColors.black0A0A,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _DatePickerBox(
+                          label: 'Mulai dari',
+                          valueText: _formatDate(_draftFilter.startDate),
+                          hasValue: _draftFilter.startDate != null,
+                          onTap: () => _pickDate(isStart: true),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: _DatePickerBox(
+                          label: 'Sampai dengan',
+                          valueText: _formatDate(_draftFilter.endDate),
+                          hasValue: _draftFilter.endDate != null,
+                          onTap: () => _pickDate(isStart: false),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (widget.showSoldBy) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Terjual Oleh',
+                      style: AppTypography.bodyMdSemiBold.copyWith(
+                        color: AppColors.black0A0A,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _MultiSelectDropdownField<String>(
+                      displayText: _soldByDisplayText(),
+                      expandedHint: 'Pilih Customer Service',
+                      hasSelection: _draftFilter.selectedSoldBy.isNotEmpty,
+                      isExpanded:
+                          _expandedSection == _ExpandedFilterSection.soldBy,
+                      options: _soldByOptions,
+                      isSelected: (item) =>
+                          _draftFilter.selectedSoldBy.contains(item),
+                      optionLabel: (item) => item,
+                      onHeaderTap: () =>
+                          _toggleSection(_ExpandedFilterSection.soldBy),
+                      onOptionTap: (item) => _toggleStringOption(
+                        _draftFilter.selectedSoldBy,
+                        item,
+                        (next) => setState(() {
+                          _draftFilter =
+                              _draftFilter.copyWith(selectedSoldBy: next);
+                        }),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  Center(
+                    child: TextButton(
+                      onPressed: canReset ? _handleResetDraft : null,
+                      child: Text(
+                        'Reset Filter',
+                        style: AppTypography.bodyMdMedium.copyWith(
+                          color: canReset
+                              ? AppColors.errorBase
+                              : AppColors.errorBase.withValues(alpha: 0.4),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  DsButton(
+                    text: 'Terapkan',
+                    height: 46,
+                    borderRadius: AppRadius.md,
+                    disabledBackgroundColor:
+                        AppColors.primaryBase.withValues(alpha: 0.45),
+                    state: canApply
+                        ? DsButtonState.enabled
+                        : DsButtonState.disabled,
+                    onPressed: () => Navigator.of(context).pop(_draftFilter),
+                  ),
+                  SizedBox(height: bottomInset),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MultiSelectDropdownField<T> extends StatelessWidget {
+  const _MultiSelectDropdownField({
+    this.label,
+    required this.displayText,
+    required this.expandedHint,
+    required this.hasSelection,
+    required this.isExpanded,
+    required this.options,
+    required this.isSelected,
+    required this.optionLabel,
+    required this.onHeaderTap,
+    required this.onOptionTap,
+  });
+
+  final String? label;
+  final String displayText;
+  final String expandedHint;
+  final bool hasSelection;
+  final bool isExpanded;
+  final List<T> options;
+  final bool Function(T item) isSelected;
+  final String Function(T item) optionLabel;
+  final VoidCallback onHeaderTap;
+  final ValueChanged<T> onOptionTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (label != null) ...[
+          Text(
+            label!,
+            style: AppTypography.bodySmRegular.copyWith(
+              color: AppColors.textDark,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+        InkWell(
+          onTap: onHeaderTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md3,
+              vertical: AppSpacing.md3,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.alwaysWhite,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.borderColorEAEA),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isExpanded ? expandedHint : displayText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodyMdRegular.copyWith(
+                      color: (!isExpanded && hasSelection)
+                          ? AppColors.black0A0A
+                          : AppColors.grey600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
+                  isExpanded
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 20,
+                  color: AppColors.grey700,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (isExpanded) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxHeight: 170),
+            decoration: BoxDecoration(
+              color: AppColors.alwaysWhite,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.borderColorEAEA),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                itemCount: options.length,
+                itemBuilder: (context, index) {
+                  final option = options[index];
+                  final selected = isSelected(option);
+                  return InkWell(
+                    onTap: () => onOptionTap(option),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md3,
+                        vertical: AppSpacing.sm + 2,
+                      ),
+                      color: selected
+                          ? AppColors.primaryLight
+                          : AppColors.alwaysWhite,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              optionLabel(option),
+                              style: AppTypography.bodyMdRegular.copyWith(
+                                color: AppColors.black0A0A,
+                              ),
+                            ),
+                          ),
+                          if (selected)
+                            const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: AppColors.grey700,
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DatePickerBox extends StatelessWidget {
+  const _DatePickerBox({
+    required this.label,
+    required this.valueText,
+    required this.hasValue,
+    required this.onTap,
+  });
+
+  final String label;
+  final String valueText;
+  final bool hasValue;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppTypography.bodySmRegular.copyWith(
+            color: AppColors.textDark,
+            fontSize: 11,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md3,
+              vertical: AppSpacing.md3,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.alwaysWhite,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: AppColors.borderColorEAEA),
+            ),
+            child: Text(
+              valueText,
+              style: AppTypography.bodyMdRegular.copyWith(
+                color: hasValue ? AppColors.black0A0A : AppColors.grey600,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+

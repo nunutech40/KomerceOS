@@ -11,6 +11,8 @@ import 'package:komtim_partner/core/domain/entities/report_performance_monthly_m
 import 'package:komtim_partner/core/domain/entities/report_performance_model.dart';
 import 'package:komtim_partner/core/domain/entities/talents_model.dart';
 import 'package:komtim_partner/core/domain/usecases/reset_password_use_case.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/view/detail_kendala_page.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/view/kendala_page.dart';
 import 'package:komtim_partner/features/superapp/features/pin/view/choose_otp_method_page.dart';
 import 'package:komtim_partner/features/superapp/features/pin/view/pin_page.dart';
 import 'package:komtim_partner/features/superapp/features/pin/view/pin_success_page.dart';
@@ -544,6 +546,22 @@ class AppRouter {
         path: PAGES.forceUpdatePage.screenPath,
         name: PAGES.forceUpdatePage.screenName,
         builder: (context, state) => const ForceUpdatePage(),
+      ),
+      // -- Komship-Kendala Feat
+      GoRoute(
+        path: PAGES.kendala.screenPath,
+        name: PAGES.kendala.screenName,
+        builder: (context, state) => const KendalaPage(),
+      ),
+      GoRoute(
+        path: PAGES.detailKendala.screenPath,
+        name: PAGES.detailKendala.screenName,
+        builder: (context, state) {
+          final detail = state.extra is KendalaDetailData
+              ? state.extra as KendalaDetailData
+              : KendalaDetailData.dummy;
+          return DetailKendalaPage(detail: detail);
+        },
       ),
     ],
     errorBuilder: (context, state) => const NotFoundPage(),

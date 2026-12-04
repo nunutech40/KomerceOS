@@ -73,6 +73,10 @@ enum PAGES {
   //list of team
   listOfTeam,
 
+  //feat-komship
+  kendala,
+  detailKendala,
+
 }
 
 extension AppPageExtension on PAGES {
@@ -166,6 +170,10 @@ extension AppPageExtension on PAGES {
         return "/talent_pool";
       case PAGES.listOfTeam:
         return "/list_of_team";
+      case PAGES.kendala:
+        return "/kendala";
+      case PAGES.detailKendala:
+        return "/detail_kendala";
     }
   }
 
@@ -257,6 +265,10 @@ extension AppPageExtension on PAGES {
         return "TALENT POOL PAGE";
       case PAGES.listOfTeam:
         return "LIST OF TEAM PAGE";
+      case PAGES.kendala:
+        return "KENDALA PAGE";
+      case PAGES.detailKendala:
+        return "DETAIL KENDALA PAGE";
     }
   }
 
@@ -340,6 +352,10 @@ extension AppPageExtension on PAGES {
         return "Talent Pool";
       case PAGES.listOfTeam:
         return "Daftar Tim";
+      case PAGES.kendala:
+        return "Kendala";
+      case PAGES.detailKendala:
+        return "Detail Kendala";
       default:
         return "Home";
     }

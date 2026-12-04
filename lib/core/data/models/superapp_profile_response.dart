@@ -146,6 +146,7 @@ class SuperappProfileResponse extends Equatable {
   final String? accountStatus;
   final bool? isKtpVerified;
   final int? verificationKtpStatus;
+  final bool? partnerIsTrackingSales;
   final List<ProductMailVerificationResponse> productMailVerifications;
   final List<UserLevelResponse> userLevels;
   final BusinessProfileResponse? businessProfile;
@@ -175,6 +176,7 @@ class SuperappProfileResponse extends Equatable {
     this.accountStatus,
     this.isKtpVerified,
     this.verificationKtpStatus,
+    this.partnerIsTrackingSales,
     this.productMailVerifications = const [],
     this.userLevels = const [],
     this.businessProfile,
@@ -211,6 +213,8 @@ class SuperappProfileResponse extends Equatable {
           : (json['ktp_verification_status'] != null
               ? int.tryParse(json['ktp_verification_status'].toString())
               : null),
+      partnerIsTrackingSales:
+          _parseNullableBool(json['partner_is_tracking_sales']),
       productMailVerifications: (json['product_mail_verifications'] as List?)
               ?.map((e) => ProductMailVerificationResponse.fromJson(
                   e as Map<String, dynamic>))
@@ -253,6 +257,7 @@ class SuperappProfileResponse extends Equatable {
         'account_status': accountStatus,
         'is_ktp_verified': isKtpVerified,
         'verification_ktp_status': verificationKtpStatus,
+        'partner_is_tracking_sales': partnerIsTrackingSales,
         'product_mail_verifications':
             productMailVerifications.map((e) => e.toJson()).toList(),
         'user_levels': userLevels.map((e) => e.toJson()).toList(),
@@ -291,6 +296,8 @@ class SuperappProfileResponse extends Equatable {
           : (json['ktp_verification_status'] != null
               ? int.tryParse(json['ktp_verification_status'].toString())
               : null),
+      partnerIsTrackingSales:
+          _parseNullableBool(json['partner_is_tracking_sales']),
       productMailVerifications: (json['product_mail_verifications'] as List?)
               ?.map((e) => ProductMailVerificationResponse.fromJson(
                   e as Map<String, dynamic>))
@@ -334,6 +341,7 @@ class SuperappProfileResponse extends Equatable {
       accountStatus: accountStatus,
       isKtpVerified: isKtpVerified,
       verificationKtpStatus: verificationKtpStatus,
+      partnerIsTrackingSales: partnerIsTrackingSales,
       productMailVerifications:
           productMailVerifications.map((e) => e.toEntity()).toList(),
       userLevels: userLevels.map((e) => e.toEntity()).toList(),
@@ -367,8 +375,20 @@ class SuperappProfileResponse extends Equatable {
         accountStatus,
         isKtpVerified,
         verificationKtpStatus,
+        partnerIsTrackingSales,
         productMailVerifications,
         userLevels,
         businessProfile,
       ];
+}
+
+bool? _parseNullableBool(dynamic value) {
+  if (value is bool) return value;
+  if (value is num) return value == 1;
+  if (value is String) {
+    final normalized = value.trim().toLowerCase();
+    if (normalized == 'true' || normalized == '1') return true;
+    if (normalized == 'false' || normalized == '0') return false;
+  }
+  return null;
 }

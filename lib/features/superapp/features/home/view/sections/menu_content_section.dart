@@ -487,7 +487,10 @@ class _MenuContentSectionState extends State<MenuContentSection> {
             DsMenuIcon(
               icon: Image.asset('assets/images/superapp/home/ic_problem.png'),
               title: 'Kendala',
-              onTap: () {},
+              badgeCount: 10,     
+              onTap: () {
+                AppRouter.router.pushNamed(PAGES.kendala.screenName);
+              },
             ),
           ]);
         }
