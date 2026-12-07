@@ -4,6 +4,7 @@ import 'package:komtim_partner/features/superapp/features/komship/kendala/widget
 
 class KendalaTicketItem {
   const KendalaTicketItem({
+    this.ticketId,
     required this.ticketCode,
     required this.receiptNumber,
     required this.courierName,
@@ -15,6 +16,7 @@ class KendalaTicketItem {
     this.soldBy,
   });
 
+  final int? ticketId;
   final String ticketCode;
   final String receiptNumber;
   final String courierName;

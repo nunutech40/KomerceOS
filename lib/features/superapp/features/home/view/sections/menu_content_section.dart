@@ -10,6 +10,7 @@ import 'package:komtim_partner/common/global/router/app_router.dart';
 import 'package:komtim_partner/common/global/router/router_utils.dart';
 import 'package:komtim_partner/common/utils/currency_format.dart';
 import 'package:komtim_partner/features/superapp/features/home/bloc/revenue_performance_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_summary_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/home/widgets/home_skeleton.dart';
 
 /// Section menu + chart PageView + Transaksi Kartu.
@@ -484,12 +485,17 @@ class _MenuContentSectionState extends State<MenuContentSection> {
               title: 'Order',
               onTap: () {},
             ),
-            DsMenuIcon(
-              icon: Image.asset('assets/images/superapp/home/ic_problem.png'),
-              title: 'Kendala',
-              badgeCount: 10,     
-              onTap: () {
-                AppRouter.router.pushNamed(PAGES.kendala.screenName);
+            BlocSelector<KendalaSummaryBloc, KendalaSummaryState, int?>(
+              selector: (state) => state.data?.perluTindakLanjut,
+              builder: (context, badgeCount) {
+                return DsMenuIcon(
+                  icon: Image.asset('assets/images/superapp/home/ic_problem.png'),
+                  title: 'Kendala',
+                  badgeCount: badgeCount,
+                  onTap: () {
+                    AppRouter.router.pushNamed(PAGES.kendala.screenName);
+                  },
+                );
               },
             ),
           ]);

@@ -241,4 +241,17 @@ class Endpoints {
       '$_BaseURLKomship/api/v1/dashboard/partner/balanceSummary?partner_id=$partnerId';
   static String get revenueOrderPerformance =>
       '$_BaseURLKomship/api/v1/dashboard/partner/revenueOrderPerformance';
+  static String get komshipTicketCount =>
+      '$_BaseURLKomship/api/v1/ticket-partner/count';
+  static String get komshipTicketList =>
+      '$_BaseURLKomship/api/v1/ticket-partner/list';
+  static String get komshipTicketTypeList =>
+      '$_BaseURLKomship/api/v1/ticket-partner/ticket-type/list';
+  static String get komshipShipments => '$_BaseURLKomship/api/v2/shipments';
+  static String komshipCustomerServices(int partnerId) =>
+      '$_BaseURLKomship/api/v1/partners/$partnerId/customer-services';
+  static String komshipTicketDetail(int ticketId) =>
+      '$_BaseURLKomship/api/v1/ticket-partner/detail/$ticketId';
+  static String get komshipCheckAwb =>
+      '$_BaseURLKomship/api/v1/global/check-awb';
 }

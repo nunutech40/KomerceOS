@@ -29,6 +29,7 @@ import 'features/superapp/features/authentication/bloc/forgot_password_bloc.dart
 import 'features/superapp/features/authentication/bloc/login_bloc.dart';
 import 'features/superapp/features/home/bloc/balance_summary_bloc.dart';
 import 'features/superapp/features/home/bloc/revenue_performance_bloc.dart';
+import 'features/superapp/features/komship/kendala/bloc/kendala_summary_bloc.dart';
 import 'features/superapp/features/notification/bloc/notification_info_bloc.dart';
 import 'features/superapp/features/team/attendance/bloc/attendance_bloc.dart';
 import 'features/superapp/features/team/feed/bloc/feed_bloc.dart';
@@ -161,6 +162,8 @@ class MyApp extends StatelessWidget {
                     create: (_) => di.locator<CheckBillBloc>()),
                 BlocProvider<NotificationInfoBloc>(
                     create: (_) => di.locator<NotificationInfoBloc>()),
+                BlocProvider<KendalaSummaryBloc>(
+                    create: (_) => di.locator<KendalaSummaryBloc>()),
                 // ── PROFILE ───────────────────────────────────────────────
                 BlocProvider<ProfileBloc>(
                     create: (_) => di.locator<ProfileBloc>()),

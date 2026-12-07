@@ -7,6 +7,7 @@ import 'package:komtim_partner/core/data/datasources/remote/business_sector_data
 import 'package:komtim_partner/core/data/datasources/remote/expire_invoice_remote_datasource.dart';
 import 'package:komtim_partner/core/data/datasources/remote/feed_remote_datasource.dart';
 import 'package:komtim_partner/core/data/datasources/remote/invoice_remote_datasource.dart';
+import 'package:komtim_partner/core/data/datasources/remote/kendala_remote_datasource.dart';
 import 'package:komtim_partner/core/data/datasources/remote/kompay_remote_datasource.dart';
 import 'package:komtim_partner/core/data/datasources/remote/kompoin_remote_datasource.dart';
 import 'package:komtim_partner/core/data/datasources/remote/pin_remote_datasource.dart';
@@ -21,6 +22,7 @@ import 'package:komtim_partner/core/data/repositories/business_sector_repository
 import 'package:komtim_partner/core/data/repositories/expire_invoice_repository_impl.dart';
 import 'package:komtim_partner/core/data/repositories/feed_reporsitory_impl.dart';
 import 'package:komtim_partner/core/data/repositories/invoice_repository_impl.dart';
+import 'package:komtim_partner/core/data/repositories/kendala_repository_impl.dart';
 import 'package:komtim_partner/core/data/repositories/kompay_repository_impl.dart';
 import 'package:komtim_partner/core/data/repositories/kompoin_repository_impl.dart';
 import 'package:komtim_partner/core/data/repositories/pin_repository_impl.dart';
@@ -36,6 +38,7 @@ import 'package:komtim_partner/core/domain/repositories/business_sector_reposito
 import 'package:komtim_partner/core/domain/repositories/expire_invoice_repository.dart';
 import 'package:komtim_partner/core/domain/repositories/feed_reporsitory.dart';
 import 'package:komtim_partner/core/domain/repositories/invoice_repository.dart';
+import 'package:komtim_partner/core/domain/repositories/kendala_repository.dart';
 import 'package:komtim_partner/core/domain/repositories/kompoin_repository.dart';
 import 'package:komtim_partner/core/domain/repositories/pin_repository.dart';
 import 'package:komtim_partner/core/domain/repositories/report_performance_repository.dart';
@@ -103,6 +106,17 @@ import 'package:komtim_partner/core/domain/usecases/update_pin_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/verify_otp_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/verify_pin_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/withdraw_kompoin_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/check_awb_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/get_customer_services_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/get_shipments_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/get_ticket_count_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/get_ticket_detail_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/get_ticket_list_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/get_ticket_types_use_case.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_detail_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_filter_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_list_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_summary_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/pin/bloc/pin_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/pin/bloc/account_pin_cubit.dart';
 import 'package:komtim_partner/features/superapp/features/team/attendance/bloc/attendance_bloc.dart';
@@ -247,6 +261,21 @@ Future<void> initDependencies() async {
       () => BalanceSummaryBloc(getBalanceSummaryUseCase: locator()));
   locator.registerFactory(
       () => RevenuePerformanceBloc(getRevenuePerformanceUseCase: locator()));
+  locator.registerFactory(
+      () => KendalaSummaryBloc(getTicketCountUseCase: locator()));
+  locator.registerFactory(
+      () => KendalaListBloc(getTicketListUseCase: locator()));
+  locator.registerFactory(
+      () => KendalaFilterBloc(
+            getTicketTypesUseCase: locator(),
+            getShipmentsUseCase: locator(),
+            getCustomerServicesUseCase: locator(),
+          ));
+  locator.registerFactory(
+      () => KendalaDetailBloc(
+            getTicketDetailUseCase: locator(),
+            checkAwbUseCase: locator(),
+          ));
   locator.registerFactory(() => ProfileBloc(getProfileUseCase: locator()));
   locator.registerFactory(() => ForgotPasswordBloc(
         sendForgotPasswordUseCase: locator(),
@@ -448,6 +477,13 @@ Future<void> initDependencies() async {
 
   locator.registerLazySingleton(() => GetBalanceSummaryUseCase(locator()));
   locator.registerLazySingleton(() => GetRevenuePerformanceUseCase(locator()));
+  locator.registerLazySingleton(() => GetTicketCountUseCase(locator()));
+  locator.registerLazySingleton(() => GetTicketListUseCase(locator()));
+  locator.registerLazySingleton(() => GetTicketTypesUseCase(locator()));
+  locator.registerLazySingleton(() => GetShipmentsUseCase(locator()));
+  locator.registerLazySingleton(() => GetCustomerServicesUseCase(locator()));
+  locator.registerLazySingleton(() => GetTicketDetailUseCase(locator()));
+  locator.registerLazySingleton(() => CheckAwbUseCase(locator()));
   locator.registerLazySingleton(() => GetNotificationV2ListUseCase(locator()));
   locator.registerLazySingleton(() => GetNotificationInfoUseCase(locator()));
   locator.registerLazySingleton(() => ReadNotificationV2UseCase(locator()));
@@ -459,6 +495,8 @@ Future<void> initDependencies() async {
       () => BalanceSummaryRepositoryImpl(remoteDataSource: locator()));
   locator.registerLazySingleton<RevenuePerformanceRepository>(
       () => RevenuePerformanceRepositoryImpl(remoteDataSource: locator()));
+  locator.registerLazySingleton<KendalaRepository>(
+      () => KendalaRepositoryImpl(remoteDataSource: locator()));
 
   locator.registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl(
         remoteDataSource: locator(),
@@ -548,6 +586,11 @@ Future<void> initDependencies() async {
   locator.registerLazySingleton<RevenuePerformanceRemoteDataSource>(() =>
       RevenuePerformanceRemoteDataSourceImpl(
           client: locator(), responseParser: locator()));
+  locator.registerLazySingleton<KendalaRemoteDataSource>(() =>
+      KendalaRemoteDataSourceImpl(
+          client: locator(),
+          responseParser: locator(),
+          partnerIdResolver: locator()));
 
   locator.registerLazySingleton<AuthRemoteDataSource>(() =>
       AuthRemoteDataSourceImpl(client: locator(), responseParser: locator()));

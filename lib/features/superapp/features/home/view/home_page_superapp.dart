@@ -13,6 +13,7 @@ import 'package:komtim_partner/features/superapp/features/home/view/sections/bal
 import 'package:komtim_partner/features/superapp/features/home/view/sections/menu_content_section.dart';
 import 'package:komtim_partner/features/superapp/features/home/widgets/home_header_section.dart';
 import 'package:komtim_partner/features/superapp/features/home/widgets/topup_flow_manager.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_summary_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/notification/bloc/notification_info_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/topup/bloc/check_bill_bloc.dart';
 
@@ -96,6 +97,9 @@ class _HomePageSuperappState extends State<HomePageSuperapp> {
         context
             .read<RevenuePerformanceBloc>()
             .add(const FetchRevenuePerformanceEvent());
+        context
+            .read<KendalaSummaryBloc>()
+            .add(const FetchKendalaSummaryEvent());
 
         if (profileState.displayProfile?.id != null) {
           context.read<BalanceSummaryBloc>().add(
@@ -130,6 +134,9 @@ class _HomePageSuperappState extends State<HomePageSuperapp> {
       context
           .read<RevenuePerformanceBloc>()
           .add(const FetchRevenuePerformanceEvent());
+      context
+          .read<KendalaSummaryBloc>()
+          .add(const FetchKendalaSummaryEvent());
     }
 
     context

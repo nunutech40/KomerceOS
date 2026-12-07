@@ -5,12 +5,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:komtim_partner/DI/injection.dart' as di;
 import 'package:komtim_partner/common/global/bloc/auth/auth_bloc.dart';
+import 'package:komtim_partner/common/global/bloc/superapp_profile/superapp_profile_bloc.dart';
 import 'package:komtim_partner/common/global/router/go_router_refresh_stream.dart';
 import 'package:komtim_partner/core/domain/entities/auth_state.dart';
 import 'package:komtim_partner/core/domain/entities/report_performance_monthly_model.dart';
 import 'package:komtim_partner/core/domain/entities/report_performance_model.dart';
 import 'package:komtim_partner/core/domain/entities/talents_model.dart';
 import 'package:komtim_partner/core/domain/usecases/reset_password_use_case.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_detail_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_filter_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_list_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/view/detail_kendala_page.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/view/kendala_page.dart';
 import 'package:komtim_partner/features/superapp/features/pin/view/choose_otp_method_page.dart';
@@ -551,15 +555,48 @@ class AppRouter {
       GoRoute(
         path: PAGES.kendala.screenPath,
         name: PAGES.kendala.screenName,
-        builder: (context, state) => const KendalaPage(),
+        builder: (context, state) => MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (_) => di.locator<KendalaListBloc>()
+                ..add(const FetchKendalaListEvent()),
+            ),
+            BlocProvider(
+              create: (context) {
+                final isTrackingSales = context
+                        .read<SuperappProfileBloc>()
+                        .state
+                        .displayProfile
+                        ?.partnerIsTrackingSales ==
+                    true;
+                return di.locator<KendalaFilterBloc>()
+                  ..add(FetchKendalaFilterOptionsEvent(
+                    includeCustomerServices: isTrackingSales,
+                  ));
+              },
+            ),
+          ],
+          child: const KendalaPage(),
+        ),
       ),
       GoRoute(
         path: PAGES.detailKendala.screenPath,
         name: PAGES.detailKendala.screenName,
         builder: (context, state) {
+          if (state.extra is KendalaDetailRouteArgs) {
+            final args = state.extra as KendalaDetailRouteArgs;
+            return BlocProvider(
+              create: (_) => di.locator<KendalaDetailBloc>()
+                ..add(FetchKendalaDetailEvent(
+                  ticketId: args.ticketId,
+                  awb: args.awb,
+                )),
+              child: DetailKendalaPage(createdAt: args.createdAt),
+            );
+          }
           final detail = state.extra is KendalaDetailData
               ? state.extra as KendalaDetailData
-              : KendalaDetailData.dummy;
+              : null;
           return DetailKendalaPage(detail: detail);
         },
       ),

@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:intl/intl.dart';
 import 'package:komtim_partner/common/global/bloc/superapp_profile/superapp_profile_bloc.dart';
 import 'package:komtim_partner/common/global/design_system/design_system.dart';
 import 'package:komtim_partner/common/global/router/app_router.dart';
 import 'package:komtim_partner/common/global/router/router_utils.dart';
+import 'package:komtim_partner/core/domain/entities/ticket_list_model.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_filter_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_list_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_summary_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/view/detail_kendala_page.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_filter_bottom_sheet.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_status_badge.dart';
@@ -33,6 +38,7 @@ class KendalaPage extends StatefulWidget {
 
 class _KendalaPageState extends State<KendalaPage> {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   late KendalaViewMode _viewMode;
   bool _isRefreshing = false;
   String _searchQuery = '';
@@ -40,69 +46,152 @@ class _KendalaPageState extends State<KendalaPage> {
   KendalaFilterData _activeFilter = const KendalaFilterData();
   KendalaTicketStatus? _selectedSummaryStatus;
 
-  static final List<KendalaTicketItem> _dummyTickets = [
-    KendalaTicketItem(
-      ticketCode: 'TIC456009098',
-      receiptNumber: 'JP45678KJP',
-      courierName: 'J&T Express',
-      status: KendalaTicketStatus.perluDitindaklanjuti,
-      ticketType: 'Paket Rusak',
-      customerName: 'Riyadi Abednego',
-      createdAt: '18 Mei 2026, 10.54',
-      createdDate: DateTime(2026, 5, 18),
-      soldBy: 'Johnathan Schroeder',
-    ),
-    KendalaTicketItem(
-      ticketCode: 'TIC456789098',
-      receiptNumber: 'JP99887KJP',
-      courierName: 'JNE Express',
-      status: KendalaTicketStatus.belumDiproses,
-      ticketType: 'Permintaan Pengiriman Ulang',
-      customerName: 'Ahlan Wa Sahlan',
-      createdAt: '17 Mei 2026, 13.24',
-      createdDate: DateTime(2026, 5, 17),
-      soldBy: 'Calvin Gutkowski',
-    ),
-    KendalaTicketItem(
-      ticketCode: 'TIC450789098',
-      receiptNumber: 'JP11223KJP',
-      courierName: 'ID Express',
-      status: KendalaTicketStatus.sedangDiproses,
-      ticketType: 'Perubahan Alamat Pelanggan',
-      customerName: 'Siti Aminah',
-      createdAt: '16 Mei 2026, 09.15',
-      createdDate: DateTime(2026, 5, 16),
-      soldBy: 'Alonzo Hahn',
-    ),
-    KendalaTicketItem(
-      ticketCode: 'TIC450998877',
-      receiptNumber: 'JP77665KJP',
-      courierName: 'SAP Express',
-      status: KendalaTicketStatus.selesai,
-      ticketType: 'Paket Hilang',
-      customerName: 'Budi Santoso',
-      createdAt: '15 Mei 2026, 14.20',
-      createdDate: DateTime(2026, 5, 15),
-      soldBy: 'Johnathan Schroeder',
-    ),
-  ];
-
   @override
   void initState() {
     super.initState();
     _viewMode = widget.initialMode;
+    _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<KendalaSummaryBloc>().add(const FetchKendalaSummaryEvent());
+    });
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      context.read<KendalaListBloc>().add(const LoadMoreKendalaListEvent());
+    }
+  }
+
+  int? _statusToApi(KendalaTicketStatus? status) {
+    switch (status) {
+      case KendalaTicketStatus.perluDitindaklanjuti:
+        return 0;
+      case KendalaTicketStatus.belumDiproses:
+        return 1;
+      case KendalaTicketStatus.sedangDiproses:
+        return 2;
+      case KendalaTicketStatus.selesai:
+        return 3;
+      case null:
+        return null;
+    }
+  }
+
+  KendalaTicketStatus _statusFromApi(int? statusCode) {
+    switch (statusCode) {
+      case 0:
+        return KendalaTicketStatus.perluDitindaklanjuti;
+      case 1:
+        return KendalaTicketStatus.belumDiproses;
+      case 2:
+        return KendalaTicketStatus.sedangDiproses;
+      case 3:
+        return KendalaTicketStatus.selesai;
+      default:
+        return KendalaTicketStatus.belumDiproses;
+    }
+  }
+
+  DateTime _parseDate(String raw) {
+    final parsed = DateTime.tryParse(raw.trim());
+    return parsed?.toLocal() ?? DateTime.now();
+  }
+
+  String _formatTicketDate(String raw) {
+    final parsed = DateTime.tryParse(raw.trim());
+    if (parsed == null) return raw;
+    return DateFormat('dd MMM yyyy, HH.mm', 'id_ID').format(parsed.toLocal());
+  }
+
+  KendalaTicketItem _mapToCardItem(TicketItemModel item) {
+    return KendalaTicketItem(
+      ticketId: item.id,
+      ticketCode: item.ticketNo,
+      receiptNumber: item.noResi,
+      courierName: item.shipping,
+      status: _statusFromApi(item.ticketStatus),
+      ticketType: item.name,
+      customerName: item.customerName,
+      createdAt: _formatTicketDate(item.dateCreated),
+      createdDate: _parseDate(item.dateCreated),
+      soldBy: item.trackingSalesName ?? item.adminCs,
+    );
+  }
+
+  String? _formatApiDate(DateTime? date) {
+    if (date == null) return null;
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  TicketListParams _buildCurrentParams() {
+    List<int>? statuses;
+    if (_activeFilter.selectedTicketStatuses.isNotEmpty) {
+      statuses = _activeFilter.selectedTicketStatuses
+          .map(_statusToApi)
+          .whereType<int>()
+          .toList();
+    } else if (!_isSearchActive &&
+        !_activeFilter.hasActiveFilter &&
+        _selectedSummaryStatus != null) {
+      final summaryStatus = _statusToApi(_selectedSummaryStatus);
+      if (summaryStatus != null) {
+        statuses = [summaryStatus];
+      }
+    }
+
+    final shipping = _activeFilter.selectedCouriers.isNotEmpty
+        ? _activeFilter.selectedCouriers.map((e) => e.shippingName).join(',')
+        : null;
+    final ticketTypeIds = _activeFilter.selectedTicketTypes.isNotEmpty
+        ? _activeFilter.selectedTicketTypes.map((e) => e.id).toList()
+        : null;
+
+    final query = _searchQuery.trim();
+    final hasSearch = _isSearchActive && query.isNotEmpty;
+
+    final soldBy =
+        (_shouldShowSoldByFilter && _activeFilter.selectedSoldBy.isNotEmpty)
+            ? _activeFilter.selectedSoldBy.map((e) => e.id).join(',')
+            : null;
+
+    return TicketListParams(
+      ticketStatuses: statuses,
+      shipping: shipping,
+      ticketTypeIds: ticketTypeIds,
+      startDate: _formatApiDate(_activeFilter.startDate),
+      endDate: _formatApiDate(_activeFilter.endDate),
+      searchType: hasSearch ? 'no_resi' : null,
+      search: hasSearch ? query : null,
+      soldBy: soldBy,
+    );
+  }
+
+  void _fetchList() {
+    context.read<KendalaListBloc>().add(
+          FetchKendalaListEvent(params: _buildCurrentParams()),
+        );
   }
 
   Future<void> _handleRefresh() async {
     if (_isRefreshing) return;
     setState(() => _isRefreshing = true);
-    await Future<void>.delayed(const Duration(milliseconds: 800));
+    context.read<KendalaSummaryBloc>().add(const FetchKendalaSummaryEvent());
+    _fetchList();
+    await Future<void>.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
     setState(() {
       _isRefreshing = false;
@@ -111,28 +200,40 @@ class _KendalaPageState extends State<KendalaPage> {
   }
 
   void _onSearchChanged(String value) {
+    final wasSearchActive = _isSearchActive;
     setState(() {
       _searchQuery = value;
       if (value.trim().isEmpty) {
         _isSearchActive = false;
       }
     });
+    if (wasSearchActive && value.trim().isEmpty) {
+      _fetchList();
+    }
   }
 
   void _onSearchSubmitted(String value) {
     final trimmed = value.trim();
+    final wasSearchActive = _isSearchActive;
     setState(() {
       _searchQuery = trimmed;
       _isSearchActive = trimmed.isNotEmpty;
     });
+    if (_isSearchActive || wasSearchActive) {
+      _fetchList();
+    }
   }
 
   void _clearSearch() {
+    final wasSearchActive = _isSearchActive;
     _searchController.clear();
     setState(() {
       _searchQuery = '';
       _isSearchActive = false;
     });
+    if (wasSearchActive) {
+      _fetchList();
+    }
   }
 
   bool get _shouldShowSoldByFilter {
@@ -146,85 +247,35 @@ class _KendalaPageState extends State<KendalaPage> {
   }
 
   Future<void> _openFilterSheet() async {
+    final filterBloc = context.read<KendalaFilterBloc>();
+    if (filterBloc.state.status == KendalaFilterStatus.initial ||
+        filterBloc.state.status == KendalaFilterStatus.error ||
+        (_shouldShowSoldByFilter &&
+            filterBloc.state.customerServices.isEmpty)) {
+      filterBloc.add(FetchKendalaFilterOptionsEvent(
+        includeCustomerServices: _shouldShowSoldByFilter,
+      ));
+    }
+
     final result = await KendalaFilterBottomSheet.show(
       context,
       initialFilter: _activeFilter,
+      courierOptions: filterBloc.state.shipments,
+      ticketTypeOptions: filterBloc.state.ticketTypes,
+      soldByOptions: filterBloc.state.customerServices,
       showSoldBy: _shouldShowSoldByFilter,
     );
     if (result != null && mounted) {
       setState(() => _activeFilter = result);
+      _fetchList();
     }
   }
 
   void _resetActiveFilter() {
     setState(() => _activeFilter = const KendalaFilterData());
+    _fetchList();
   }
 
-  List<KendalaTicketItem> get _filteredTickets {
-    final query = _searchQuery.trim().toLowerCase();
-    return _dummyTickets.where((ticket) {
-      if (_isSearchActive && query.isNotEmpty) {
-        final matchesSearch =
-            ticket.receiptNumber.toLowerCase().contains(query) ||
-                ticket.ticketCode.toLowerCase().contains(query);
-        if (!matchesSearch) return false;
-      }
-
-      if (_activeFilter.selectedCouriers.isNotEmpty &&
-          !_activeFilter.selectedCouriers.contains(ticket.courierName)) {
-        return false;
-      }
-
-      if (_activeFilter.selectedTicketTypes.isNotEmpty &&
-          !_activeFilter.selectedTicketTypes.contains(ticket.ticketType)) {
-        return false;
-      }
-
-      if (_activeFilter.selectedTicketStatuses.isNotEmpty &&
-          !_activeFilter.selectedTicketStatuses.contains(ticket.status)) {
-        return false;
-      }
-
-      if (_activeFilter.startDate != null) {
-        final start = DateTime(
-          _activeFilter.startDate!.year,
-          _activeFilter.startDate!.month,
-          _activeFilter.startDate!.day,
-        );
-        if (ticket.createdDate.isBefore(start)) return false;
-      }
-
-      if (_activeFilter.endDate != null) {
-        final end = DateTime(
-          _activeFilter.endDate!.year,
-          _activeFilter.endDate!.month,
-          _activeFilter.endDate!.day,
-          23,
-          59,
-          59,
-        );
-        if (ticket.createdDate.isAfter(end)) return false;
-      }
-
-      if (_shouldShowSoldByFilter &&
-          _activeFilter.selectedSoldBy.isNotEmpty &&
-          !_activeFilter.selectedSoldBy.contains(ticket.soldBy)) {
-        return false;
-      }
-
-      if (!_isSearchActive &&
-          !_activeFilter.hasActiveFilter &&
-          _selectedSummaryStatus != null &&
-          ticket.status != _selectedSummaryStatus) {
-        return false;
-      }
-
-      return true;
-    }).toList();
-  }
-
-  // Siap dipanggil saat fetch/search API mengalami error.
-  // ignore: unused_element
   Future<void> _showErrorBottomSheet() {
     return DsBottomSheet.show<void>(
       context: context,
@@ -366,155 +417,264 @@ class _KendalaPageState extends State<KendalaPage> {
         );
 
       case KendalaViewMode.loaded:
-        final tickets = _filteredTickets;
         final isFiltering = _activeFilter.hasActiveFilter;
 
-        if (_isSearchActive && tickets.isEmpty) {
-          return const SingleChildScrollView(
-            padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: SizedBox(
-              height: 460,
-              child: DsEmptyState(
-                imagePath: 'assets/images/team/empty_state_feed.svg',
-                title: 'Tidak ada hasil ditemukan',
-                description:
-                    'Tidak ada hasil untuk nomor resi yang kamu cari.',
-              ),
-            ),
-          );
-        }
+        return BlocListener<KendalaListBloc, KendalaListState>(
+          listenWhen: (previous, current) =>
+              previous.status != current.status &&
+              current.status == KendalaListStatus.error &&
+              (_isSearchActive || _activeFilter.hasActiveFilter),
+          listener: (context, state) {
+            _showErrorBottomSheet();
+          },
+          child: BlocBuilder<KendalaSummaryBloc, KendalaSummaryState>(
+            builder: (context, summaryState) {
+              return BlocBuilder<KendalaListBloc, KendalaListState>(
+                builder: (context, listState) {
+                  final summary = summaryState.data;
+                  final summaryTotal = summary?.totalTickets ?? 0;
+                  final tickets =
+                      listState.items.map(_mapToCardItem).toList();
+                  final isInitialLoading =
+                      listState.status == KendalaListStatus.loading &&
+                          listState.items.isEmpty;
+                  final isListError =
+                      listState.status == KendalaListStatus.error &&
+                          listState.items.isEmpty;
 
-        if (isFiltering && tickets.isEmpty) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Column(
-              children: [
-                const SizedBox(height: AppSpacing.lg),
-                const DsEmptyState(
-                  imagePath: 'assets/images/team/empty_state_feed.svg',
-                  title: 'Tidak ada hasil ditemukan',
-                  description:
-                      'Tidak ada hasil sesuai filter yang diterapkan.',
-                ),
-                SizedBox(
-                  width: 140,
-                  child: DsButton(
-                    text: 'Reset Filter',
-                    height: 40,
-                    borderRadius: AppRadius.md,
-                    textStyle: AppTypography.bodySmSemiBold.copyWith(
-                      color: AppColors.alwaysWhite,
+                if (isListError && summaryState.data == null) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
                     ),
-                    onPressed: _resetActiveFilter,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
+                    child: Column(
+                      children: [
+                        const SizedBox(height: AppSpacing.lg),
+                        const DsEmptyState(
+                          imagePath: 'assets/images/team/empty_state_feed.svg',
+                          title: 'Tidak ada data kendala',
+                          description:
+                              'Saat ini belum ada data kendala di akun kamu, atau coba refresh halaman.',
+                        ),
+                        DsButton(
+                          text: 'Refresh',
+                          loadingText: 'Memproses refresh...',
+                          height: 44,
+                          borderRadius: AppRadius.md,
+                          state: _isRefreshing
+                              ? DsButtonState.loading
+                              : DsButtonState.enabled,
+                          onPressed: _handleRefresh,
+                        ),
+                      ],
+                    ),
+                  );
+                }
 
-        return RefreshIndicator(
-          color: AppColors.primaryBase,
-          onRefresh: _handleRefresh,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xs,
-              AppSpacing.md,
-              AppSpacing.lg,
-            ),
-            children: [
-              if (!_isSearchActive && !isFiltering) ...[
-                KendalaSummaryCard(
-                  totalTickets: 20,
-                  perluDitindaklanjutiCount: 10,
-                  belumDiprosesCount: 5,
-                  sedangDiprosesCount: 3,
-                  selesaiCount: 2,
-                  selectedStatus: _selectedSummaryStatus,
-                  onTotalTap: () {
-                    setState(() => _selectedSummaryStatus = null);
-                  },
-                  onStatusTap: (status) {
-                    setState(() {
-                      _selectedSummaryStatus =
-                          _selectedSummaryStatus == status ? null : status;
-                    });
-                  },
-                ),
-                const SizedBox(height: AppSpacing.lg3),
-              ],
-              if (!_isSearchActive) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Daftar Tiket Kendala',
-                        style: AppTypography.headingXs.copyWith(
-                          color: AppColors.black0A0A,
-                        ),
+                if (_isSearchActive &&
+                    listState.status == KendalaListStatus.loaded &&
+                    tickets.isEmpty) {
+                  return const SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    child: SizedBox(
+                      height: 460,
+                      child: DsEmptyState(
+                        imagePath: 'assets/images/team/empty_state_feed.svg',
+                        title: 'Tidak ada hasil ditemukan',
+                        description:
+                            'Tidak ada hasil untuk nomor resi yang kamu cari.',
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md3,
-                        vertical: AppSpacing.xs,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryBase,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      child: Text(
-                        isFiltering
-                            ? '${tickets.length} Tiket Kendala'
-                            : '20 Tiket Kendala',
-                        style: AppTypography.bodySmSemiBold.copyWith(
-                          color: AppColors.alwaysWhite,
-                          fontSize: 11,
-                        ),
-                      ),
+                  );
+                }
+
+                if (isFiltering &&
+                    listState.status == KendalaListStatus.loaded &&
+                    tickets.isEmpty) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md3),
-              ],
-              ...tickets.map(
-                (ticket) => Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md3),
-                  child: KendalaTicketCard(
-                    ticket: ticket,
-                    onDetailTap: () {
-                      AppRouter.router.pushNamed(
-                        PAGES.detailKendala.screenName,
-                        extra: KendalaDetailData(
-                          ticketCode: ticket.ticketCode,
-                          status: ticket.status,
-                          createdAt: ticket.createdAt,
-                          orderStatus: KendalaDetailData.dummy.orderStatus,
-                          isRejected: false,
-                          receiptNumber: ticket.receiptNumber,
-                          courierName: ticket.courierName,
-                          sellerName: KendalaDetailData.dummy.sellerName,
-                          ticketType: ticket.ticketType,
-                          customerName: ticket.customerName,
-                          description: KendalaDetailData.dummy.description,
-                          attachmentName:
-                              KendalaDetailData.dummy.attachmentName,
-                          transactionValue:
-                              KendalaDetailData.dummy.transactionValue,
-                          deliveryAttempts:
-                              KendalaDetailData.dummy.deliveryAttempts,
-                          holdDurationDays:
-                              KendalaDetailData.dummy.holdDurationDays,
-                          trackingSteps: KendalaDetailData.dummy.trackingSteps,
+                    child: Column(
+                      children: [
+                        const SizedBox(height: AppSpacing.lg),
+                        const DsEmptyState(
+                          imagePath: 'assets/images/team/empty_state_feed.svg',
+                          title: 'Tidak ada hasil ditemukan',
+                          description:
+                              'Tidak ada hasil sesuai filter yang diterapkan.',
                         ),
-                      );
-                    },
+                        SizedBox(
+                          width: 140,
+                          child: DsButton(
+                            text: 'Reset Filter',
+                            height: 40,
+                            borderRadius: AppRadius.md,
+                            textStyle: AppTypography.bodySmSemiBold.copyWith(
+                              color: AppColors.alwaysWhite,
+                            ),
+                            onPressed: _resetActiveFilter,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                final listTotalBadge =
+                    listState.status == KendalaListStatus.loaded
+                        ? listState.total
+                        : summaryTotal;
+
+                return RefreshIndicator(
+                  color: AppColors.primaryBase,
+                  onRefresh: _handleRefresh,
+                  child: ListView(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                    ),
+                    children: [
+                      if (!_isSearchActive && !isFiltering) ...[
+                        KendalaSummaryCard(
+                          totalTickets: summaryTotal,
+                          perluDitindaklanjutiCount:
+                              summary?.perluTindakLanjut ?? 0,
+                          belumDiprosesCount: summary?.belumDiproses ?? 0,
+                          sedangDiprosesCount: summary?.sedangDiproses ?? 0,
+                          selesaiCount: summary?.selesaiCount ?? 0,
+                          selectedStatus: _selectedSummaryStatus,
+                          onTotalTap: () {
+                            setState(() => _selectedSummaryStatus = null);
+                            _fetchList();
+                          },
+                          onStatusTap: (status) {
+                            final nextStatus =
+                                _selectedSummaryStatus == status ? null : status;
+                            setState(
+                                () => _selectedSummaryStatus = nextStatus);
+                            _fetchList();
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg3),
+                      ],
+                      if (!_isSearchActive) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Daftar Tiket Kendala',
+                                style: AppTypography.headingXs.copyWith(
+                                  color: AppColors.black0A0A,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md3,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryBase,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.pill),
+                              ),
+                              child: Text(
+                                '$listTotalBadge Tiket Kendala',
+                                style: AppTypography.bodySmSemiBold.copyWith(
+                                  color: AppColors.alwaysWhite,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md3),
+                      ],
+                      if (isInitialLoading)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: AppSpacing.xl,
+                          ),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primaryBase,
+                            ),
+                          ),
+                        )
+                      else if (isListError)
+                        Column(
+                          children: [
+                            const DsEmptyState(
+                              imagePath:
+                                  'assets/images/team/empty_state_feed.svg',
+                              title: 'Tidak ada data kendala',
+                              description:
+                                  'Saat ini belum ada data kendala di akun kamu, atau coba refresh halaman.',
+                            ),
+                            DsButton(
+                              text: 'Refresh',
+                              loadingText: 'Memproses refresh...',
+                              height: 44,
+                              borderRadius: AppRadius.md,
+                              state: _isRefreshing
+                                  ? DsButtonState.loading
+                                  : DsButtonState.enabled,
+                              onPressed: _handleRefresh,
+                            ),
+                          ],
+                        )
+                      else if (tickets.isEmpty)
+                        const DsEmptyState(
+                          imagePath: 'assets/images/team/empty_state_feed.svg',
+                          title: 'Tidak ada data kendala',
+                          description:
+                              'Saat ini belum ada data kendala di akun kamu',
+                        )
+                      else ...[
+                        ...tickets.map(
+                          (ticket) => Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.md3,
+                            ),
+                            child: KendalaTicketCard(
+                              ticket: ticket,
+                              onDetailTap: () {
+                                AppRouter.router.pushNamed(
+                                  PAGES.detailKendala.screenName,
+                                  extra: KendalaDetailRouteArgs(
+                                    ticketId: ticket.ticketId ?? 0,
+                                    awb: ticket.receiptNumber,
+                                    createdAt: ticket.createdAt,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        if (listState.isLoadingMore)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: AppSpacing.md,
+                            ),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: AppColors.primaryBase,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ],
                   ),
-                ),
-              ),
-            ],
-          ),
+                );
+              },
+            );
+          },
+        ),
         );
     }
   }

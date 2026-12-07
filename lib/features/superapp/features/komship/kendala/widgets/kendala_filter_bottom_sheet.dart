@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:komtim_partner/common/global/design_system/design_system.dart';
+import 'package:komtim_partner/core/domain/entities/customer_service_model.dart';
+import 'package:komtim_partner/core/domain/entities/shipment_model.dart';
+import 'package:komtim_partner/core/domain/entities/ticket_type_model.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_status_badge.dart';
 
 class KendalaFilterData {
@@ -12,12 +15,12 @@ class KendalaFilterData {
     this.selectedSoldBy = const {},
   });
 
-  final Set<String> selectedCouriers;
-  final Set<String> selectedTicketTypes;
+  final Set<ShipmentModel> selectedCouriers;
+  final Set<TicketTypeModel> selectedTicketTypes;
   final Set<KendalaTicketStatus> selectedTicketStatuses;
   final DateTime? startDate;
   final DateTime? endDate;
-  final Set<String> selectedSoldBy;
+  final Set<CustomerServiceModel> selectedSoldBy;
 
   bool get hasActiveFilter =>
       selectedCouriers.isNotEmpty ||
@@ -28,14 +31,14 @@ class KendalaFilterData {
       selectedSoldBy.isNotEmpty;
 
   KendalaFilterData copyWith({
-    Set<String>? selectedCouriers,
-    Set<String>? selectedTicketTypes,
+    Set<ShipmentModel>? selectedCouriers,
+    Set<TicketTypeModel>? selectedTicketTypes,
     Set<KendalaTicketStatus>? selectedTicketStatuses,
     DateTime? startDate,
     bool clearStartDate = false,
     DateTime? endDate,
     bool clearEndDate = false,
-    Set<String>? selectedSoldBy,
+    Set<CustomerServiceModel>? selectedSoldBy,
   }) {
     return KendalaFilterData(
       selectedCouriers: selectedCouriers ?? this.selectedCouriers,
@@ -87,15 +90,24 @@ class KendalaFilterBottomSheet extends StatefulWidget {
   const KendalaFilterBottomSheet({
     super.key,
     required this.initialFilter,
+    this.courierOptions = const [],
+    this.ticketTypeOptions = const [],
+    this.soldByOptions = const [],
     this.showSoldBy = true,
   });
 
   final KendalaFilterData initialFilter;
+  final List<ShipmentModel> courierOptions;
+  final List<TicketTypeModel> ticketTypeOptions;
+  final List<CustomerServiceModel> soldByOptions;
   final bool showSoldBy;
 
   static Future<KendalaFilterData?> show(
     BuildContext context, {
     required KendalaFilterData initialFilter,
+    List<ShipmentModel> courierOptions = const [],
+    List<TicketTypeModel> ticketTypeOptions = const [],
+    List<CustomerServiceModel> soldByOptions = const [],
     bool showSoldBy = true,
   }) {
     return showModalBottomSheet<KendalaFilterData>(
@@ -104,6 +116,9 @@ class KendalaFilterBottomSheet extends StatefulWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => KendalaFilterBottomSheet(
         initialFilter: initialFilter,
+        courierOptions: courierOptions,
+        ticketTypeOptions: ticketTypeOptions,
+        soldByOptions: soldByOptions,
         showSoldBy: showSoldBy,
       ),
     );
@@ -115,28 +130,6 @@ class KendalaFilterBottomSheet extends StatefulWidget {
 }
 
 class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
-  static const List<String> _courierOptions = [
-    'ID Express',
-    'JNE Express',
-    'SAP Express',
-    'J&T Express',
-  ];
-
-  static const List<String> _ticketTypeOptions = [
-    'Salah Kirim',
-    'Paket Hilang',
-    'Paket Rusak',
-    'Penerima Tidak Order',
-    'Permintaan Pengiriman Ulang',
-    'Perubahan Alamat Pelanggan',
-  ];
-
-  static const List<String> _soldByOptions = [
-    'Johnathan Schroeder',
-    'Calvin Gutkowski',
-    'Alonzo Hahn',
-  ];
-
   late KendalaFilterData _draftFilter;
   _ExpandedFilterSection? _expandedSection;
 
@@ -152,16 +145,34 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
     });
   }
 
-  void _toggleStringOption(
-    Set<String> current,
-    String value,
-    ValueChanged<Set<String>> onUpdated,
-  ) {
-    final next = Set<String>.from(current);
+  void _toggleSoldByOption(CustomerServiceModel value) {
+    final next = Set<CustomerServiceModel>.from(_draftFilter.selectedSoldBy);
     if (!next.add(value)) {
       next.remove(value);
     }
-    onUpdated(next);
+    setState(() {
+      _draftFilter = _draftFilter.copyWith(selectedSoldBy: next);
+    });
+  }
+
+  void _toggleCourierOption(ShipmentModel value) {
+    final next = Set<ShipmentModel>.from(_draftFilter.selectedCouriers);
+    if (!next.add(value)) {
+      next.remove(value);
+    }
+    setState(() {
+      _draftFilter = _draftFilter.copyWith(selectedCouriers: next);
+    });
+  }
+
+  void _toggleTicketTypeOption(TicketTypeModel value) {
+    final next = Set<TicketTypeModel>.from(_draftFilter.selectedTicketTypes);
+    if (!next.add(value)) {
+      next.remove(value);
+    }
+    setState(() {
+      _draftFilter = _draftFilter.copyWith(selectedTicketTypes: next);
+    });
   }
 
   void _toggleStatusOption(KendalaTicketStatus value) {
@@ -234,14 +245,14 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
   String _courierDisplayText() {
     final count = _draftFilter.selectedCouriers.length;
     if (count == 0) return 'Semua';
-    if (count == 1) return _draftFilter.selectedCouriers.first;
+    if (count == 1) return _draftFilter.selectedCouriers.first.shippingName;
     return '($count) Ekspedisi Terpilih';
   }
 
   String _ticketTypeDisplayText() {
     final count = _draftFilter.selectedTicketTypes.length;
     if (count == 0) return 'Semua';
-    if (count == 1) return _draftFilter.selectedTicketTypes.first;
+    if (count == 1) return _draftFilter.selectedTicketTypes.first.name;
     return '($count) Jenis Tiket Terpilih';
   }
 
@@ -255,7 +266,7 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
   String _soldByDisplayText() {
     final count = _draftFilter.selectedSoldBy.length;
     if (count == 0) return 'Pilih Customer Service';
-    if (count == 1) return _draftFilter.selectedSoldBy.first;
+    if (count == 1) return _draftFilter.selectedSoldBy.first.name;
     return '($count) Customer Service Terpilih';
   }
 
@@ -336,50 +347,45 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  _MultiSelectDropdownField<String>(
+                  _MultiSelectDropdownField<ShipmentModel>(
                     label: 'Ekspedisi',
                     displayText: _courierDisplayText(),
                     expandedHint: 'Pilih atau Cari Ekspedisi',
                     hasSelection: _draftFilter.selectedCouriers.isNotEmpty,
                     isExpanded:
                         _expandedSection == _ExpandedFilterSection.courier,
-                    options: _courierOptions,
+                    options: widget.courierOptions,
                     isSelected: (item) =>
                         _draftFilter.selectedCouriers.contains(item),
-                    optionLabel: (item) => item,
+                    optionLabel: (item) => item.shippingName,
+                    optionLeading: (item) =>
+                        (item.imagePath != null && item.imagePath!.isNotEmpty)
+                            ? DsAppImage(
+                                source: item.imagePath!,
+                                width: 24,
+                                height: 18,
+                                fit: BoxFit.contain,
+                              )
+                            : null,
                     onHeaderTap: () =>
                         _toggleSection(_ExpandedFilterSection.courier),
-                    onOptionTap: (item) => _toggleStringOption(
-                      _draftFilter.selectedCouriers,
-                      item,
-                      (next) => setState(() {
-                        _draftFilter =
-                            _draftFilter.copyWith(selectedCouriers: next);
-                      }),
-                    ),
+                    onOptionTap: _toggleCourierOption,
                   ),
                   const SizedBox(height: AppSpacing.md3),
-                  _MultiSelectDropdownField<String>(
+                  _MultiSelectDropdownField<TicketTypeModel>(
                     label: 'Jenis Tiket',
                     displayText: _ticketTypeDisplayText(),
                     expandedHint: 'Pilih atau Cari Jenis Tiket',
                     hasSelection: _draftFilter.selectedTicketTypes.isNotEmpty,
                     isExpanded:
                         _expandedSection == _ExpandedFilterSection.ticketType,
-                    options: _ticketTypeOptions,
+                    options: widget.ticketTypeOptions,
                     isSelected: (item) =>
                         _draftFilter.selectedTicketTypes.contains(item),
-                    optionLabel: (item) => item,
+                    optionLabel: (item) => item.name,
                     onHeaderTap: () =>
                         _toggleSection(_ExpandedFilterSection.ticketType),
-                    onOptionTap: (item) => _toggleStringOption(
-                      _draftFilter.selectedTicketTypes,
-                      item,
-                      (next) => setState(() {
-                        _draftFilter =
-                            _draftFilter.copyWith(selectedTicketTypes: next);
-                      }),
-                    ),
+                    onOptionTap: _toggleTicketTypeOption,
                   ),
                   const SizedBox(height: AppSpacing.md3),
                   _MultiSelectDropdownField<KendalaTicketStatus>(
@@ -436,26 +442,19 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    _MultiSelectDropdownField<String>(
+                    _MultiSelectDropdownField<CustomerServiceModel>(
                       displayText: _soldByDisplayText(),
                       expandedHint: 'Pilih Customer Service',
                       hasSelection: _draftFilter.selectedSoldBy.isNotEmpty,
                       isExpanded:
                           _expandedSection == _ExpandedFilterSection.soldBy,
-                      options: _soldByOptions,
+                      options: widget.soldByOptions,
                       isSelected: (item) =>
                           _draftFilter.selectedSoldBy.contains(item),
-                      optionLabel: (item) => item,
+                      optionLabel: (item) => item.name,
                       onHeaderTap: () =>
                           _toggleSection(_ExpandedFilterSection.soldBy),
-                      onOptionTap: (item) => _toggleStringOption(
-                        _draftFilter.selectedSoldBy,
-                        item,
-                        (next) => setState(() {
-                          _draftFilter =
-                              _draftFilter.copyWith(selectedSoldBy: next);
-                        }),
-                      ),
+                      onOptionTap: _toggleSoldByOption,
                     ),
                   ],
                   const SizedBox(height: AppSpacing.md),
@@ -505,6 +504,7 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
     required this.options,
     required this.isSelected,
     required this.optionLabel,
+    this.optionLeading,
     required this.onHeaderTap,
     required this.onOptionTap,
   });
@@ -517,6 +517,7 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
   final List<T> options;
   final bool Function(T item) isSelected;
   final String Function(T item) optionLabel;
+  final Widget? Function(T item)? optionLeading;
   final VoidCallback onHeaderTap;
   final ValueChanged<T> onOptionTap;
 
@@ -606,6 +607,12 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
                           : AppColors.alwaysWhite,
                       child: Row(
                         children: [
+                          if (optionLeading != null) ...[
+                            if (optionLeading!(option) != null) ...[
+                              optionLeading!(option)!,
+                              const SizedBox(width: AppSpacing.sm),
+                            ],
+                          ],
                           Expanded(
                             child: Text(
                               optionLabel(option),

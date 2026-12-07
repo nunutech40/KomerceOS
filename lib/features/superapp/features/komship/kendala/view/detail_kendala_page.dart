@@ -1,9 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:komtim_partner/common/global/design_system/design_system.dart';
+import 'package:komtim_partner/common/utils/currency_format.dart';
+import 'package:komtim_partner/core/domain/entities/awb_history_model.dart';
+import 'package:komtim_partner/core/domain/entities/ticket_detail_model.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_detail_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_rejection_reason_sheet.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_status_badge.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_tracking_history_card.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+class KendalaDetailRouteArgs {
+  const KendalaDetailRouteArgs({
+    required this.ticketId,
+    this.awb,
+    this.createdAt,
+  });
+
+  final int ticketId;
+  final String? awb;
+  final String? createdAt;
+}
 
 class KendalaDetailData {
   const KendalaDetailData({
@@ -11,14 +30,17 @@ class KendalaDetailData {
     required this.status,
     required this.createdAt,
     required this.orderStatus,
+    this.claimStatus,
     required this.isRejected,
     this.rejectionReason,
     this.rejectionEvidenceUrl,
     required this.receiptNumber,
     required this.courierName,
+    this.shippingIconUrl,
     required this.sellerName,
     required this.ticketType,
     required this.customerName,
+    this.customerPhone,
     required this.description,
     this.attachmentName,
     required this.transactionValue,
@@ -31,14 +53,17 @@ class KendalaDetailData {
   final KendalaTicketStatus status;
   final String createdAt;
   final String orderStatus;
+  final int? claimStatus;
   final bool isRejected;
   final String? rejectionReason;
   final String? rejectionEvidenceUrl;
   final String receiptNumber;
   final String courierName;
+  final String? shippingIconUrl;
   final String sellerName;
   final String ticketType;
   final String customerName;
+  final String? customerPhone;
   final String description;
   final String? attachmentName;
   final String transactionValue;
@@ -104,9 +129,11 @@ class DetailKendalaPage extends StatelessWidget {
   const DetailKendalaPage({
     super.key,
     this.detail,
+    this.createdAt,
   });
 
   final KendalaDetailData? detail;
+  final String? createdAt;
 
   Future<void> _copyText(
     BuildContext context, {
@@ -123,10 +150,205 @@ class DetailKendalaPage extends StatelessWidget {
     );
   }
 
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  String? _normalizeWaPhone(String? raw) {
+    if (raw == null) return null;
+    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return null;
+    if (digits.startsWith('0')) {
+      digits = '62${digits.substring(1)}';
+    } else if (!digits.startsWith('6')) {
+      digits = '62$digits';
+    }
+    return digits;
+  }
+
+  Future<void> _showImagePreview(BuildContext context, String imageUrl) {
+    return showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: EdgeInsets.zero,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4,
+                child: Center(
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.alwaysWhite,
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          size: 48,
+                          color: AppColors.alwaysWhite,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.of(dialogContext).padding.top + 12,
+              right: 16,
+              child: IconButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                  foregroundColor: AppColors.alwaysWhite,
+                ),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  KendalaTicketStatus _mapTicketStatus(int? code) {
+    switch (code) {
+      case 0:
+        return KendalaTicketStatus.perluDitindaklanjuti;
+      case 1:
+        return KendalaTicketStatus.belumDiproses;
+      case 2:
+        return KendalaTicketStatus.sedangDiproses;
+      case 3:
+        return KendalaTicketStatus.selesai;
+      default:
+        return KendalaTicketStatus.belumDiproses;
+    }
+  }
+
+  String _formatDate(String raw) {
+    final parsed = DateTime.tryParse(raw.trim());
+    if (parsed == null) return raw;
+    return DateFormat('dd MMM yyyy, HH.mm', 'id_ID').format(parsed.toLocal());
+  }
+
+  KendalaTrackingStepStatus _mapStepStatus(AwbHistoryItemModel item) {
+    final status = item.status.toLowerCase();
+    final code = item.code.toLowerCase();
+    if (status.contains('deliver') ||
+        status.contains('pickup') ||
+        status.contains('diterima') ||
+        code == 'dlv' ||
+        code == 'bkd') {
+      return KendalaTrackingStepStatus.success;
+    }
+    if (status.contains('problem') ||
+        status.contains('kendala') ||
+        status.contains('retur') ||
+        status.contains('fail')) {
+      return KendalaTrackingStepStatus.error;
+    }
+    if (item.firstProofUrl != null) {
+      return KendalaTrackingStepStatus.info;
+    }
+    return KendalaTrackingStepStatus.warning;
+  }
+
+  KendalaDetailData _mapFromModels(
+    TicketDetailModel model,
+    AwbCheckModel? awb,
+  ) {
+    final steps = (awb?.history ?? const <AwbHistoryItemModel>[]).map((item) {
+      final proofUrl = item.firstProofUrl;
+      final descParts = <String>[
+        if (item.status.isNotEmpty) item.status,
+        if (item.notes != null && item.notes!.isNotEmpty) item.notes!,
+      ];
+      return KendalaTrackingStep(
+        title: item.desc.isNotEmpty ? item.desc : item.status,
+        description: descParts.isEmpty ? null : descParts.join('\n'),
+        timestamp: _formatDate(item.date),
+        status: _mapStepStatus(item),
+        evidenceLabel: proofUrl != null ? 'Lihat Bukti' : null,
+        onEvidenceTap: proofUrl != null ? () => _openUrl(proofUrl) : null,
+      );
+    }).toList();
+
+    final displayDate = (createdAt != null && createdAt!.trim().isNotEmpty)
+        ? createdAt!
+        : _formatDate(model.dateUpdated);
+
+    final claimStatus = model.claimRetur?.statusClaim;
+    final isClaimRejected = claimStatus == 2;
+
+    return KendalaDetailData(
+      ticketCode: model.ticketNo,
+      status: _mapTicketStatus(model.ticketStatus),
+      createdAt: displayDate,
+      orderStatus: model.orderStatus,
+      claimStatus: claimStatus,
+      isRejected: isClaimRejected,
+      rejectionReason: model.claimRetur?.notes,
+      receiptNumber: model.noResi,
+      courierName: model.shipping,
+      shippingIconUrl: awb?.shippingIcon,
+      sellerName: model.partnerName,
+      ticketType: model.ticketType,
+      customerName: model.customerName,
+      customerPhone: model.customerPhone,
+      description: model.description,
+      attachmentName: model.files.isNotEmpty ? model.files.first : null,
+      transactionValue:
+          CurrencyFormat.convertToIdrWithSpasi(model.grandTotal, 0),
+      deliveryAttempts: 0,
+      holdDurationDays: awb?.countStuckDay ?? 0,
+      trackingSteps: steps,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final data = detail;
+    if (detail != null) {
+      return _buildScaffold(context, detail);
+    }
 
+    return BlocBuilder<KendalaDetailBloc, KendalaDetailState>(
+      builder: (context, state) {
+        if (state.status == KendalaDetailStatus.initial ||
+            state.status == KendalaDetailStatus.loading) {
+          return const Scaffold(
+            backgroundColor: AppColors.alwaysWhite,
+            appBar: DsAppBar(title: 'Detail Kendala'),
+            body: Center(
+              child: CircularProgressIndicator(color: AppColors.primaryBase),
+            ),
+          );
+        }
+
+        if (state.status == KendalaDetailStatus.error || state.detail == null) {
+          return _buildScaffold(context, null);
+        }
+
+        final mapped = _mapFromModels(state.detail!, state.awbHistory);
+        return _buildScaffold(context, mapped);
+      },
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context, KendalaDetailData? data) {
     return Scaffold(
       backgroundColor: data == null ? AppColors.alwaysWhite : AppColors.background,
       appBar: const DsAppBar(title: 'Detail Kendala'),
@@ -150,6 +372,7 @@ class DetailKendalaPage extends StatelessWidget {
                   const SizedBox(height: AppSpacing.md3),
                   KendalaTrackingHistoryCard(
                     courierName: data.courierName,
+                    shippingIconUrl: data.shippingIconUrl,
                     deliveryAttempts: data.deliveryAttempts,
                     holdDurationDays: data.holdDurationDays,
                     steps: data.trackingSteps,
@@ -213,7 +436,25 @@ class DetailKendalaPage extends StatelessWidget {
     );
   }
 
+  ({String text, Color color})? _claimStatusDisplay(int? claimStatus) {
+    switch (claimStatus) {
+      case 0:
+        return (text: ' - Claim on Review', color: AppColors.warningBase);
+      case 1:
+        return (text: ' - Claim Sukses', color: AppColors.successBase);
+      case 2:
+        return (text: ' - Claim Ditolak', color: AppColors.errorBase);
+      default:
+        return null;
+    }
+  }
+
   Widget _buildTicketInfoCard(BuildContext context, KendalaDetailData data) {
+    final claimDisplay = _claimStatusDisplay(data.claimStatus);
+    final normalizedPhone = _normalizeWaPhone(data.customerPhone);
+    final attachmentUrl = data.attachmentName?.trim();
+    final hasAttachment = attachmentUrl != null && attachmentUrl.isNotEmpty;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -234,12 +475,23 @@ class DetailKendalaPage extends StatelessWidget {
           const SizedBox(height: AppSpacing.md3),
           _InfoRow(
             label: 'Status Order',
-            child: Text(
-              data.orderStatus,
-              style: AppTypography.bodySmSemiBold.copyWith(
-                color: data.isRejected
-                    ? AppColors.errorBase
-                    : AppColors.warningBase,
+            child: Text.rich(
+              TextSpan(
+                text: data.orderStatus,
+                style: AppTypography.bodySmSemiBold.copyWith(
+                  color: data.isRejected
+                      ? AppColors.errorBase
+                      : AppColors.warningBase,
+                ),
+                children: [
+                  if (claimDisplay != null)
+                    TextSpan(
+                      text: claimDisplay.text,
+                      style: AppTypography.bodySmSemiBold.copyWith(
+                        color: claimDisplay.color,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -250,8 +502,10 @@ class DetailKendalaPage extends StatelessWidget {
               child: GestureDetector(
                 onTap: () => KendalaRejectionReasonSheet.show(
                   context,
-                  reason: data.rejectionReason ??
-                      'Mohon maaf sebelumnya untuk claim retur dengan resi ini belum bisa kami setujui.',
+                  reason: (data.rejectionReason != null &&
+                          data.rejectionReason!.trim().isNotEmpty)
+                      ? data.rejectionReason!
+                      : 'Mohon maaf sebelumnya untuk claim retur dengan resi ini belum bisa kami setujui.',
                   evidenceUrl: data.rejectionEvidenceUrl,
                 ),
                 child: Row(
@@ -341,11 +595,34 @@ class DetailKendalaPage extends StatelessWidget {
           const SizedBox(height: AppSpacing.md3),
           _InfoRow(
             label: 'Pelanggan',
-            child: Text(
-              data.customerName,
-              style: AppTypography.bodySmMedium.copyWith(
-                color: AppColors.black0A0A,
-              ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    data.customerName,
+                    style: AppTypography.bodySmMedium.copyWith(
+                      color: AppColors.black0A0A,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                InkWell(
+                  onTap: normalizedPhone != null
+                      ? () => _openUrl('https://wa.me/$normalizedPhone')
+                      : null,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: Icon(
+                      Icons.chat_rounded,
+                      size: 16,
+                      color: normalizedPhone != null
+                          ? AppColors.successBase
+                          : AppColors.grey400,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.md3),
@@ -358,13 +635,16 @@ class DetailKendalaPage extends StatelessWidget {
               ),
             ),
           ),
-          if (data.attachmentName != null &&
-              data.attachmentName!.trim().isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.md3),
-            _InfoRow(
-              label: 'Lampiran',
-              child: Align(
-                alignment: Alignment.centerLeft,
+          const SizedBox(height: AppSpacing.md3),
+          _InfoRow(
+            label: 'Lampiran',
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: InkWell(
+                onTap: hasAttachment
+                    ? () => _showImagePreview(context, attachmentUrl)
+                    : null,
+                borderRadius: BorderRadius.circular(AppRadius.md3),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.sm,
@@ -385,7 +665,7 @@ class DetailKendalaPage extends StatelessWidget {
                       const SizedBox(width: AppSpacing.xs),
                       Flexible(
                         child: Text(
-                          data.attachmentName!,
+                          hasAttachment ? attachmentUrl : '',
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.bodySmRegular.copyWith(
                             color: AppColors.grey700,
@@ -397,7 +677,7 @@ class DetailKendalaPage extends StatelessWidget {
                 ),
               ),
             ),
-          ],
+          ),
         ],
       ),
     );

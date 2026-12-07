@@ -30,12 +30,14 @@ class KendalaTrackingHistoryCard extends StatelessWidget {
   const KendalaTrackingHistoryCard({
     super.key,
     required this.courierName,
+    this.shippingIconUrl,
     required this.deliveryAttempts,
     required this.holdDurationDays,
     required this.steps,
   });
 
   final String courierName;
+  final String? shippingIconUrl;
   final int deliveryAttempts;
   final int holdDurationDays;
   final List<KendalaTrackingStep> steps;
@@ -76,12 +78,21 @@ class KendalaTrackingHistoryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                courierName,
-                style: AppTypography.bodyMdSemiBold.copyWith(
-                  color: AppColors.errorBase,
+              if (shippingIconUrl != null &&
+                  shippingIconUrl!.trim().isNotEmpty)
+                DsAppImage(
+                  source: shippingIconUrl!,
+                  width: 56,
+                  height: 22,
+                  fit: BoxFit.contain,
+                )
+              else
+                Text(
+                  courierName,
+                  style: AppTypography.bodyMdSemiBold.copyWith(
+                    color: AppColors.errorBase,
+                  ),
                 ),
-              ),
             ],
           ),
           if (steps.isEmpty) ...[
