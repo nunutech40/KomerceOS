@@ -45,6 +45,13 @@ class _InvoiceReportSummaryPageState extends State<InvoiceReportSummaryPage>
     _bloc = context.read<InvoiceDetailBloc>();
   }
 
+  void _reloadOnReturn(Future<Object?> navigation) {
+    navigation.then((_) {
+      if (!mounted) return;
+      _bloc.add(InvoviceDetailPageDidload(widget.invoiceId));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -116,30 +123,36 @@ class _InvoiceReportSummaryPageState extends State<InvoiceReportSummaryPage>
               if (state.operation == 'evaluation') {
                 if (state.statusEvaluation == RequestStatus.success) {
                   // is_evaluated: true → Lanjut bayar (navigasi ke payment method)
-                  AppRouter.router.pushNamed(PAGES.paymentmethod.screenName,
-                      queryParameters: {
-                        'id': [state.invoiceDetail?.invoiceCode],
-                        'xenditUrl': [state.invoiceDetail?.xenditPaymentUrl]
-                      });
-                } else if (state.statusEvaluation == RequestStatus.empty) {
-                  // is_evaluated: false → Belum rating, navigasi ke form rating
-                  if (widget.statusAccount == "off") {
-                    // Kecuali akun off, biarkan masuk ke payment
+                  _reloadOnReturn(
                     AppRouter.router.pushNamed(PAGES.paymentmethod.screenName,
                         queryParameters: {
                           'id': [state.invoiceDetail?.invoiceCode],
                           'xenditUrl': [state.invoiceDetail?.xenditPaymentUrl]
-                        });
+                        }),
+                  );
+                } else if (state.statusEvaluation == RequestStatus.empty) {
+                  // is_evaluated: false → Belum rating, navigasi ke form rating
+                  if (widget.statusAccount == "off") {
+                    // Kecuali akun off, biarkan masuk ke payment
+                    _reloadOnReturn(
+                      AppRouter.router.pushNamed(PAGES.paymentmethod.screenName,
+                          queryParameters: {
+                            'id': [state.invoiceDetail?.invoiceCode],
+                            'xenditUrl': [state.invoiceDetail?.xenditPaymentUrl]
+                          }),
+                    );
                   } else {
-                    AppRouter.router.pushNamed(
-                      PAGES.rateTalentNotifPage.screenName,
-                      queryParameters: {
-                        'xenditUrl': [state.invoiceDetail?.xenditPaymentUrl],
-                        'invoiceId': [
-                          ((state.invoiceDetail?.invoiceId).toString())
-                        ],
-                        'invoiceCode': [state.invoiceDetail?.invoiceCode]
-                      },
+                    _reloadOnReturn(
+                      AppRouter.router.pushNamed(
+                        PAGES.rateTalentNotifPage.screenName,
+                        queryParameters: {
+                          'xenditUrl': [state.invoiceDetail?.xenditPaymentUrl],
+                          'invoiceId': [
+                            ((state.invoiceDetail?.invoiceId).toString())
+                          ],
+                          'invoiceCode': [state.invoiceDetail?.invoiceCode]
+                        },
+                      ),
                     );
                   }
                 } else if (state.statusEvaluation == RequestStatus.failure) {

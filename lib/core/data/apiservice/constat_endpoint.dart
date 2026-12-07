@@ -203,7 +203,7 @@ class Endpoints {
       '$_BaseURLSuperApp/komship/api/v1/notifications/$id/read';
 
   //paymentKompay
-  static String get paymentKompay => '$_BaseURL/api/v1/partner/invoices/pay';
+  static String get paymentKompay => '$_BaseURL/api/v1/mobile/transaction/kompay';
   static String get transactionBalance =>
       '$_BaseURLInternal/api/v1/kmpoin/balance_analytics';
 

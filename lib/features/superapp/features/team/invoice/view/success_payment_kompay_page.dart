@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:komtim_partner/common/global/design_system/app_colors.dart';
 import 'package:komtim_partner/common/global/router/app_router.dart';
@@ -6,6 +7,7 @@ import 'package:komtim_partner/common/global/router/router_utils.dart';
 import 'package:komtim_partner/common/global/widgets/custom_button.dart';
 import 'package:komtim_partner/common/global/widgets/custom_outline_button.dart';
 import 'package:komtim_partner/common/styles.dart';
+import 'package:komtim_partner/features/superapp/features/team/invoice/bloc/invoice_report_summary_bloc.dart';
 
 class SuccessPaymentKompayPage extends StatefulWidget {
   final String? invoiceId;
@@ -108,6 +110,12 @@ class _SuccessPaymentKompyPageState extends State<SuccessPaymentKompayPage> {
                 child: CustomButton(
                   text: 'Ringkasan Pembayaran',
                   onPressed: () {
+                    final invoiceId = widget.invoiceId;
+                    if (invoiceId != null && invoiceId.isNotEmpty) {
+                      context
+                          .read<InvoiceDetailBloc>()
+                          .add(InvoviceDetailPageDidload(invoiceId));
+                    }
                     // Pop sampai halaman detail invoice.
                     Navigator.popUntil(
                         context,

@@ -561,7 +561,7 @@ Future<void> initDependencies() async {
           client: locator(), responseParser: locator()));
   locator.registerLazySingleton<KompayRemoteDataSource>(() =>
       KompayRemoteDataSourceImpl(
-          client: locator(), responseParser: locator(), sharedPref: locator()));
+          client: locator(), responseParser: locator()));
   locator.registerLazySingleton(() =>
       KomshipPartnerIdResolver(client: locator(), sharedPref: locator()));
   locator.registerLazySingleton<KompayMutationRemoteDataSource>(() =>

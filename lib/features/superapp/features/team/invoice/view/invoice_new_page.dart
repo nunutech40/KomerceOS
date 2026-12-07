@@ -342,13 +342,18 @@ class _InvoiceNewPageState extends State<InvoiceNewPage>
         String transactionType = invoice.transactionType ?? 'invoice';
         String invoiceId = invoice.invoiceCode ?? '0';
         if (transactionType != 'topup' && transactionType != 'withdrawal') {
-          AppRouter.router.pushNamed(
+          AppRouter.router
+              .pushNamed(
             PAGES.invoiceReportSummary.screenName,
             queryParameters: {
               'invoiceCode': invoiceId,
               'statusAccount': '',
             },
-          );
+          )
+              .then((_) {
+            if (!mounted) return;
+            _refreshData();
+          });
         }
       },
       child: Container(
