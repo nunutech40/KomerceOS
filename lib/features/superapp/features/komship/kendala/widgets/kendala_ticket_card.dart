@@ -69,7 +69,6 @@ class KendalaTicketCard extends StatelessWidget {
             'Jenis Tiket',
             style: AppTypography.bodySmRegular.copyWith(
               color: AppColors.textDark,
-              fontSize: 11,
             ),
           ),
           const SizedBox(height: AppSpacing.xxs),
@@ -84,7 +83,6 @@ class KendalaTicketCard extends StatelessWidget {
             'Nama Pelanggan',
             style: AppTypography.bodySmRegular.copyWith(
               color: AppColors.textDark,
-              fontSize: 11,
             ),
           ),
           const SizedBox(height: AppSpacing.xxs),
@@ -106,13 +104,12 @@ class KendalaTicketCard extends StatelessWidget {
                       'Dibuat',
                       style: AppTypography.bodySmRegular.copyWith(
                         color: AppColors.textDark,
-                        fontSize: 11,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxs),
                     Text(
                       ticket.createdAt,
-                      style: AppTypography.bodySmRegular.copyWith(
+                      style: AppTypography.bodyMdMedium.copyWith(
                         color: AppColors.grey700,
                       ),
                     ),
@@ -139,4 +136,3 @@ class KendalaTicketCard extends StatelessWidget {
     );
   }
 }
-

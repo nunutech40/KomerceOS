@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import 'package:komtim_partner/common/global/design_system/design_system.dart';
 import 'package:komtim_partner/common/utils/currency_format.dart';
 import 'package:komtim_partner/core/domain/entities/awb_history_model.dart';
+import 'package:komtim_partner/core/domain/entities/partner_sla_model.dart';
 import 'package:komtim_partner/core/domain/entities/ticket_detail_model.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_detail_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_detail_shimmer.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_rejection_reason_sheet.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_status_badge.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_tracking_history_card.dart';
@@ -158,14 +161,18 @@ class DetailKendalaPage extends StatelessWidget {
 
   String? _normalizeWaPhone(String? raw) {
     if (raw == null) return null;
-    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) return null;
-    if (digits.startsWith('0')) {
-      digits = '62${digits.substring(1)}';
-    } else if (!digits.startsWith('6')) {
-      digits = '62$digits';
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('0')) {
+      return '+62${trimmed.substring(1)}';
     }
-    return digits;
+    if (trimmed.startsWith('6')) {
+      return '+$trimmed';
+    }
+    if (trimmed.startsWith('+')) {
+      return trimmed;
+    }
+    return '62$trimmed';
   }
 
   Future<void> _showImagePreview(BuildContext context, String imageUrl) {
@@ -234,6 +241,8 @@ class DetailKendalaPage extends StatelessWidget {
         return KendalaTicketStatus.sedangDiproses;
       case 3:
         return KendalaTicketStatus.selesai;
+      case 4:
+        return KendalaTicketStatus.batal;
       default:
         return KendalaTicketStatus.belumDiproses;
     }
@@ -246,44 +255,60 @@ class DetailKendalaPage extends StatelessWidget {
   }
 
   KendalaTrackingStepStatus _mapStepStatus(AwbHistoryItemModel item) {
-    final status = item.status.toLowerCase();
-    final code = item.code.toLowerCase();
-    if (status.contains('deliver') ||
+    final status = item.status.trim().toLowerCase();
+    final code = item.code.trim().toLowerCase();
+    if (status == 'pickup' ||
         status.contains('pickup') ||
+        status.contains('deliver') ||
         status.contains('diterima') ||
         code == 'dlv' ||
         code == 'bkd') {
       return KendalaTrackingStepStatus.success;
     }
-    if (status.contains('problem') ||
-        status.contains('kendala') ||
-        status.contains('retur') ||
-        status.contains('fail')) {
-      return KendalaTrackingStepStatus.error;
-    }
-    if (item.firstProofUrl != null) {
+    if (status == 'problem' || status.contains('problem')) {
       return KendalaTrackingStepStatus.info;
+    }
+    if (status == 'process' || status.contains('process')) {
+      return KendalaTrackingStepStatus.warning;
+    }
+    if (status.contains('retur') || status.contains('fail')) {
+      return KendalaTrackingStepStatus.error;
     }
     return KendalaTrackingStepStatus.warning;
   }
 
   KendalaDetailData _mapFromModels(
+    BuildContext context,
     TicketDetailModel model,
     AwbCheckModel? awb,
+    PartnerSlaModel? sla,
   ) {
     final steps = (awb?.history ?? const <AwbHistoryItemModel>[]).map((item) {
-      final proofUrl = item.firstProofUrl;
-      final descParts = <String>[
-        if (item.status.isNotEmpty) item.status,
-        if (item.notes != null && item.notes!.isNotEmpty) item.notes!,
-      ];
+      final isProblem = item.status.trim().toLowerCase() == 'problem';
+      final proofUrls = isProblem ? item.allProofUrls : const <String>[];
+      final evidences = List.generate(proofUrls.length, (index) {
+        final url = proofUrls[index];
+        final label =
+            proofUrls.length == 1 ? 'Lihat Bukti' : 'Lihat Bukti ${index + 1}';
+        return KendalaTrackingEvidence(
+          label: label,
+          onTap: () => _showImagePreview(context, url),
+        );
+      });
+      final notes = item.notes?.trim();
+      final hasNotes = notes != null && notes.isNotEmpty;
+      final stepTitle = isProblem
+          ? 'Kendala Pengiriman'
+          : (item.desc.isNotEmpty ? item.desc : item.status);
+      final stepDescription = isProblem
+          ? 'Keterangan dari ekspedisi : ${hasNotes ? notes : '-'}'
+          : (hasNotes ? notes : null);
       return KendalaTrackingStep(
-        title: item.desc.isNotEmpty ? item.desc : item.status,
-        description: descParts.isEmpty ? null : descParts.join('\n'),
+        title: stepTitle,
+        description: stepDescription,
         timestamp: _formatDate(item.date),
         status: _mapStepStatus(item),
-        evidenceLabel: proofUrl != null ? 'Lihat Bukti' : null,
-        onEvidenceTap: proofUrl != null ? () => _openUrl(proofUrl) : null,
+        evidences: evidences,
       );
     }).toList();
 
@@ -313,8 +338,8 @@ class DetailKendalaPage extends StatelessWidget {
       attachmentName: model.files.isNotEmpty ? model.files.first : null,
       transactionValue:
           CurrencyFormat.convertToIdrWithSpasi(model.grandTotal, 0),
-      deliveryAttempts: 0,
-      holdDurationDays: awb?.countStuckDay ?? 0,
+      deliveryAttempts: sla?.deliveryAttempt ?? 0,
+      holdDurationDays: sla?.holdPackageDays ?? 0,
       trackingSteps: steps,
     );
   }
@@ -330,11 +355,9 @@ class DetailKendalaPage extends StatelessWidget {
         if (state.status == KendalaDetailStatus.initial ||
             state.status == KendalaDetailStatus.loading) {
           return const Scaffold(
-            backgroundColor: AppColors.alwaysWhite,
+            backgroundColor: AppColors.background,
             appBar: DsAppBar(title: 'Detail Kendala'),
-            body: Center(
-              child: CircularProgressIndicator(color: AppColors.primaryBase),
-            ),
+            body: KendalaDetailShimmer(),
           );
         }
 
@@ -342,7 +365,12 @@ class DetailKendalaPage extends StatelessWidget {
           return _buildScaffold(context, null);
         }
 
-        final mapped = _mapFromModels(state.detail!, state.awbHistory);
+        final mapped = _mapFromModels(
+          context,
+          state.detail!,
+          state.awbHistory,
+          state.sla,
+        );
         return _buildScaffold(context, mapped);
       },
     );
@@ -354,7 +382,7 @@ class DetailKendalaPage extends StatelessWidget {
       appBar: const DsAppBar(title: 'Detail Kendala'),
       body: data == null
           ? const DsEmptyState(
-              imagePath: 'assets/images/team/empty_state_feed.svg',
+              imagePath: 'assets/images/superapp/setting/bank_account_empty.svg',
               title: 'Tidak ada detail kendala',
               description:
                   'Detail kendala tidak ditemukan atau sudah tidak valid',
@@ -411,12 +439,16 @@ class DetailKendalaPage extends StatelessWidget {
                   label: 'Kode tiket',
                 ),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.copy_rounded,
-                    size: 16,
-                    color: AppColors.grey600,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: SvgPicture.asset(
+                    'assets/images/superapp/ic_copy.svg',
+                    width: 16,
+                    height: 16,
+                    colorFilter: const ColorFilter.mode(
+                      AppColors.grey600,
+                      BlendMode.srcIn,
+                    ),
                   ),
                 ),
               ),
@@ -550,12 +582,16 @@ class DetailKendalaPage extends StatelessWidget {
                     label: 'Nomor resi',
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.copy_rounded,
-                      size: 15,
-                      color: AppColors.grey600,
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: SvgPicture.asset(
+                      'assets/images/superapp/ic_copy.svg',
+                      width: 15,
+                      height: 15,
+                      colorFilter: const ColorFilter.mode(
+                        AppColors.grey600,
+                        BlendMode.srcIn,
+                      ),
                     ),
                   ),
                 ),
@@ -596,6 +632,7 @@ class DetailKendalaPage extends StatelessWidget {
           _InfoRow(
             label: 'Pelanggan',
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Flexible(
                   child: Text(
@@ -605,7 +642,7 @@ class DetailKendalaPage extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: AppSpacing.sm),
                 InkWell(
                   onTap: normalizedPhone != null
                       ? () => _openUrl('https://wa.me/$normalizedPhone')
@@ -613,12 +650,10 @@ class DetailKendalaPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Padding(
                     padding: const EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.chat_rounded,
-                      size: 16,
-                      color: normalizedPhone != null
-                          ? AppColors.successBase
-                          : AppColors.grey400,
+                    child: SvgPicture.asset(
+                      'assets/images/superapp/auth/ic_wa_two_fa.svg',
+                      width: 20,
+                      height: 20,
                     ),
                   ),
                 ),
@@ -638,45 +673,50 @@ class DetailKendalaPage extends StatelessWidget {
           const SizedBox(height: AppSpacing.md3),
           _InfoRow(
             label: 'Lampiran',
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: InkWell(
-                onTap: hasAttachment
-                    ? () => _showImagePreview(context, attachmentUrl)
-                    : null,
-                borderRadius: BorderRadius.circular(AppRadius.md3),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.grey100,
-                    borderRadius: BorderRadius.circular(AppRadius.md3),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.image_outlined,
-                        size: 14,
-                        color: AppColors.grey700,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Flexible(
-                        child: Text(
-                          hasAttachment ? attachmentUrl : '',
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodySmRegular.copyWith(
-                            color: AppColors.grey700,
-                          ),
+            child: hasAttachment
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      onTap: () => _showImagePreview(context, attachmentUrl),
+                      borderRadius: BorderRadius.circular(AppRadius.md3),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.grey100,
+                          borderRadius: BorderRadius.circular(AppRadius.md3),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.image_outlined,
+                              size: 14,
+                              color: AppColors.grey700,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Text(
+                                attachmentUrl,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.bodySmRegular.copyWith(
+                                  color: AppColors.grey700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
+                  )
+                : Text(
+                    '-',
+                    style: AppTypography.bodySmRegular.copyWith(
+                      color: AppColors.black0A0A,
+                    ),
                   ),
-                ),
-              ),
-            ),
           ),
         ],
       ),

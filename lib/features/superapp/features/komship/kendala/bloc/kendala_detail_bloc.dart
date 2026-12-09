@@ -2,8 +2,10 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:komtim_partner/core/domain/entities/awb_history_model.dart';
+import 'package:komtim_partner/core/domain/entities/partner_sla_model.dart';
 import 'package:komtim_partner/core/domain/entities/ticket_detail_model.dart';
 import 'package:komtim_partner/core/domain/usecases/check_awb_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/get_partner_sla_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/get_ticket_detail_use_case.dart';
 
 part 'kendala_detail_event.dart';
@@ -12,10 +14,12 @@ part 'kendala_detail_state.dart';
 class KendalaDetailBloc extends Bloc<KendalaDetailEvent, KendalaDetailState> {
   final GetTicketDetailUseCase getTicketDetailUseCase;
   final CheckAwbUseCase checkAwbUseCase;
+  final GetPartnerSlaUseCase getPartnerSlaUseCase;
 
   KendalaDetailBloc({
     required this.getTicketDetailUseCase,
     required this.checkAwbUseCase,
+    required this.getPartnerSlaUseCase,
   }) : super(const KendalaDetailState()) {
     on<FetchKendalaDetailEvent>(_onFetch);
   }
@@ -37,14 +41,7 @@ class KendalaDetailBloc extends Bloc<KendalaDetailEvent, KendalaDetailState> {
       clearError: true,
     ));
 
-    final initialAwb = event.awb?.trim() ?? '';
-    final detailFuture = getTicketDetailUseCase.call(event.ticketId);
-    final initialAwbFuture =
-        initialAwb.isNotEmpty ? checkAwbUseCase.call(initialAwb) : null;
-
-    final detailResult = await detailFuture;
-    final initialAwbResult =
-        initialAwbFuture == null ? null : await initialAwbFuture;
+    final detailResult = await getTicketDetailUseCase.call(event.ticketId);
 
     TicketDetailModel? detail;
     String? detailError;
@@ -62,18 +59,22 @@ class KendalaDetailBloc extends Bloc<KendalaDetailEvent, KendalaDetailState> {
     }
 
     AwbCheckModel? awbData;
-    initialAwbResult?.fold((_) {}, (data) => awbData = data);
-
+    PartnerSlaModel? slaData;
     final resolvedAwb = detail!.noResi.trim();
-    if (resolvedAwb.isNotEmpty && resolvedAwb != initialAwb) {
-      final fallbackResult = await checkAwbUseCase.call(resolvedAwb);
-      fallbackResult.fold((_) {}, (data) => awbData = data);
+    if (resolvedAwb.isNotEmpty) {
+      final awbFuture = checkAwbUseCase.call(resolvedAwb);
+      final slaFuture = getPartnerSlaUseCase.call(resolvedAwb);
+      final awbResult = await awbFuture;
+      final slaResult = await slaFuture;
+      awbResult.fold((_) {}, (data) => awbData = data);
+      slaResult.fold((_) {}, (data) => slaData = data);
     }
 
     emit(state.copyWith(
       status: KendalaDetailStatus.loaded,
       detail: detail,
       awbHistory: awbData,
+      sla: slaData,
       clearError: true,
     ));
   }

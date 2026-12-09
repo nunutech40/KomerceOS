@@ -18,7 +18,7 @@ class TicketListParams extends Equatable {
   const TicketListParams({
     this.ticketStatuses,
     this.page = 1,
-    this.totalPerPage = 50,
+    this.totalPerPage = 10,
     this.startDate,
     this.endDate,
     this.shipping,
@@ -173,7 +173,7 @@ class TicketListModel extends Equatable {
 
   const TicketListModel({
     this.currentPage = 1,
-    this.perPage = 50,
+    this.perPage = 10,
     this.total = 0,
     this.lastPage = 1,
     this.items = const [],

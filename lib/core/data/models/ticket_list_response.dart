@@ -10,7 +10,7 @@ class TicketListResponse extends Equatable {
 
   const TicketListResponse({
     this.currentPage = 1,
-    this.perPage = 50,
+    this.perPage = 10,
     this.total = 0,
     this.lastPage = 1,
     this.items = const [],
@@ -32,7 +32,7 @@ class TicketListResponse extends Equatable {
 
     return TicketListResponse(
       currentPage: _parseInt(map['current_page'], fallback: 1),
-      perPage: _parseInt(map['per_page'], fallback: 50),
+      perPage: _parseInt(map['per_page'], fallback: 10),
       total: _parseInt(map['total']),
       lastPage: _parseInt(map['last_page'], fallback: 1),
       items: items,

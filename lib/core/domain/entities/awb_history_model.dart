@@ -24,13 +24,25 @@ class AwbHistoryItemModel extends Equatable {
   });
 
   String? get firstProofUrl {
-    if (proofImage != null && proofImage!.trim().isNotEmpty) {
-      return proofImage!.trim();
+    final urls = allProofUrls;
+    return urls.isNotEmpty ? urls.first : null;
+  }
+
+  List<String> get allProofUrls {
+    final result = <String>[];
+    for (final url in proofImages) {
+      final trimmed = url.trim();
+      if (trimmed.isNotEmpty && !result.contains(trimmed)) {
+        result.add(trimmed);
+      }
     }
-    if (proofImages.isNotEmpty) {
-      return proofImages.first;
+    if (proofImage != null) {
+      final trimmed = proofImage!.trim();
+      if (trimmed.isNotEmpty && !result.contains(trimmed)) {
+        result.add(trimmed);
+      }
     }
-    return null;
+    return result;
   }
 
   @override

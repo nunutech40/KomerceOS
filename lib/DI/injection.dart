@@ -107,6 +107,7 @@ import 'package:komtim_partner/core/domain/usecases/verify_otp_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/verify_pin_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/withdraw_kompoin_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/check_awb_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/get_partner_sla_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/get_customer_services_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/get_shipments_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/get_ticket_count_use_case.dart';
@@ -275,6 +276,7 @@ Future<void> initDependencies() async {
       () => KendalaDetailBloc(
             getTicketDetailUseCase: locator(),
             checkAwbUseCase: locator(),
+            getPartnerSlaUseCase: locator(),
           ));
   locator.registerFactory(() => ProfileBloc(getProfileUseCase: locator()));
   locator.registerFactory(() => ForgotPasswordBloc(
@@ -484,6 +486,7 @@ Future<void> initDependencies() async {
   locator.registerLazySingleton(() => GetCustomerServicesUseCase(locator()));
   locator.registerLazySingleton(() => GetTicketDetailUseCase(locator()));
   locator.registerLazySingleton(() => CheckAwbUseCase(locator()));
+  locator.registerLazySingleton(() => GetPartnerSlaUseCase(locator()));
   locator.registerLazySingleton(() => GetNotificationV2ListUseCase(locator()));
   locator.registerLazySingleton(() => GetNotificationInfoUseCase(locator()));
   locator.registerLazySingleton(() => ReadNotificationV2UseCase(locator()));

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:komtim_partner/common/global/design_system/design_system.dart';
 import 'package:komtim_partner/core/domain/entities/customer_service_model.dart';
 import 'package:komtim_partner/core/domain/entities/shipment_model.dart';
 import 'package:komtim_partner/core/domain/entities/ticket_type_model.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_filter_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_status_badge.dart';
 
 class KendalaFilterData {
@@ -105,6 +107,7 @@ class KendalaFilterBottomSheet extends StatefulWidget {
   static Future<KendalaFilterData?> show(
     BuildContext context, {
     required KendalaFilterData initialFilter,
+    KendalaFilterBloc? filterBloc,
     List<ShipmentModel> courierOptions = const [],
     List<TicketTypeModel> ticketTypeOptions = const [],
     List<CustomerServiceModel> soldByOptions = const [],
@@ -114,13 +117,20 @@ class KendalaFilterBottomSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => KendalaFilterBottomSheet(
-        initialFilter: initialFilter,
-        courierOptions: courierOptions,
-        ticketTypeOptions: ticketTypeOptions,
-        soldByOptions: soldByOptions,
-        showSoldBy: showSoldBy,
-      ),
+      builder: (_) {
+        final sheet = KendalaFilterBottomSheet(
+          initialFilter: initialFilter,
+          courierOptions: courierOptions,
+          ticketTypeOptions: ticketTypeOptions,
+          soldByOptions: soldByOptions,
+          showSoldBy: showSoldBy,
+        );
+        if (filterBloc == null) return sheet;
+        return BlocProvider<KendalaFilterBloc>.value(
+          value: filterBloc,
+          child: sheet,
+        );
+      },
     );
   }
 
@@ -131,7 +141,7 @@ class KendalaFilterBottomSheet extends StatefulWidget {
 
 class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
   late KendalaFilterData _draftFilter;
-  _ExpandedFilterSection? _expandedSection;
+  final Set<_ExpandedFilterSection> _expandedSections = {};
 
   @override
   void initState() {
@@ -141,7 +151,9 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
 
   void _toggleSection(_ExpandedFilterSection section) {
     setState(() {
-      _expandedSection = _expandedSection == section ? null : section;
+      if (!_expandedSections.add(section)) {
+        _expandedSections.remove(section);
+      }
     });
   }
 
@@ -230,7 +242,7 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
   void _handleResetDraft() {
     setState(() {
       _draftFilter = const KendalaFilterData();
-      _expandedSection = null;
+      _expandedSections.clear();
     });
   }
 
@@ -272,6 +284,26 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
+    KendalaFilterState? filterState;
+    try {
+      filterState = context.watch<KendalaFilterBloc>().state;
+    } catch (_) {
+      filterState = null;
+    }
+
+    final courierOptions =
+        (filterState != null && filterState.shipments.isNotEmpty)
+            ? filterState.shipments
+            : widget.courierOptions;
+    final ticketTypeOptions =
+        (filterState != null && filterState.ticketTypes.isNotEmpty)
+            ? filterState.ticketTypes
+            : widget.ticketTypeOptions;
+    final soldByOptions =
+        (filterState != null && filterState.customerServices.isNotEmpty)
+            ? filterState.customerServices
+            : widget.soldByOptions;
+
     final bottomInset = MediaQuery.of(context).viewPadding.bottom;
     final canReset = _draftFilter.hasActiveFilter;
     final canApply =
@@ -352,9 +384,9 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
                     displayText: _courierDisplayText(),
                     expandedHint: 'Pilih atau Cari Ekspedisi',
                     hasSelection: _draftFilter.selectedCouriers.isNotEmpty,
-                    isExpanded:
-                        _expandedSection == _ExpandedFilterSection.courier,
-                    options: widget.courierOptions,
+                    isExpanded: _expandedSections
+                        .contains(_ExpandedFilterSection.courier),
+                    options: courierOptions,
                     isSelected: (item) =>
                         _draftFilter.selectedCouriers.contains(item),
                     optionLabel: (item) => item.shippingName,
@@ -377,9 +409,9 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
                     displayText: _ticketTypeDisplayText(),
                     expandedHint: 'Pilih atau Cari Jenis Tiket',
                     hasSelection: _draftFilter.selectedTicketTypes.isNotEmpty,
-                    isExpanded:
-                        _expandedSection == _ExpandedFilterSection.ticketType,
-                    options: widget.ticketTypeOptions,
+                    isExpanded: _expandedSections
+                        .contains(_ExpandedFilterSection.ticketType),
+                    options: ticketTypeOptions,
                     isSelected: (item) =>
                         _draftFilter.selectedTicketTypes.contains(item),
                     optionLabel: (item) => item.name,
@@ -394,8 +426,8 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
                     expandedHint: 'Pilih atau Cari Status Tiket',
                     hasSelection:
                         _draftFilter.selectedTicketStatuses.isNotEmpty,
-                    isExpanded:
-                        _expandedSection == _ExpandedFilterSection.ticketStatus,
+                    isExpanded: _expandedSections
+                        .contains(_ExpandedFilterSection.ticketStatus),
                     options: KendalaTicketStatus.values,
                     isSelected: (item) =>
                         _draftFilter.selectedTicketStatuses.contains(item),
@@ -446,9 +478,9 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
                       displayText: _soldByDisplayText(),
                       expandedHint: 'Pilih Customer Service',
                       hasSelection: _draftFilter.selectedSoldBy.isNotEmpty,
-                      isExpanded:
-                          _expandedSection == _ExpandedFilterSection.soldBy,
-                      options: widget.soldByOptions,
+                      isExpanded: _expandedSections
+                          .contains(_ExpandedFilterSection.soldBy),
+                      options: soldByOptions,
                       isSelected: (item) =>
                           _draftFilter.selectedSoldBy.contains(item),
                       optionLabel: (item) => item.name,
@@ -494,7 +526,7 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
   }
 }
 
-class _MultiSelectDropdownField<T> extends StatelessWidget {
+class _MultiSelectDropdownField<T> extends StatefulWidget {
   const _MultiSelectDropdownField({
     this.label,
     required this.displayText,
@@ -522,13 +554,28 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
   final ValueChanged<T> onOptionTap;
 
   @override
+  State<_MultiSelectDropdownField<T>> createState() =>
+      _MultiSelectDropdownFieldState<T>();
+}
+
+class _MultiSelectDropdownFieldState<T>
+    extends State<_MultiSelectDropdownField<T>> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (label != null) ...[
+        if (widget.label != null) ...[
           Text(
-            label!,
+            widget.label!,
             style: AppTypography.bodySmRegular.copyWith(
               color: AppColors.textDark,
               fontSize: 11,
@@ -537,7 +584,7 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
         ],
         InkWell(
-          onTap: onHeaderTap,
+          onTap: widget.onHeaderTap,
           borderRadius: BorderRadius.circular(AppRadius.md),
           child: Container(
             width: double.infinity,
@@ -554,11 +601,13 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    isExpanded ? expandedHint : displayText,
+                    widget.isExpanded
+                        ? widget.expandedHint
+                        : widget.displayText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.bodyMdRegular.copyWith(
-                      color: (!isExpanded && hasSelection)
+                      color: (!widget.isExpanded && widget.hasSelection)
                           ? AppColors.black0A0A
                           : AppColors.grey600,
                     ),
@@ -566,7 +615,7 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Icon(
-                  isExpanded
+                  widget.isExpanded
                       ? Icons.keyboard_arrow_up_rounded
                       : Icons.keyboard_arrow_down_rounded,
                   size: 20,
@@ -576,7 +625,7 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
             ),
           ),
         ),
-        if (isExpanded) ...[
+        if (widget.isExpanded) ...[
           const SizedBox(height: AppSpacing.xs),
           Container(
             width: double.infinity,
@@ -588,50 +637,63 @@ class _MultiSelectDropdownField<T> extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                itemCount: options.length,
-                itemBuilder: (context, index) {
-                  final option = options[index];
-                  final selected = isSelected(option);
-                  return InkWell(
-                    onTap: () => onOptionTap(option),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md3,
-                        vertical: AppSpacing.sm + 2,
-                      ),
-                      color: selected
-                          ? AppColors.primaryLight
-                          : AppColors.alwaysWhite,
-                      child: Row(
-                        children: [
-                          if (optionLeading != null) ...[
-                            if (optionLeading!(option) != null) ...[
-                              optionLeading!(option)!,
+              child: Scrollbar(
+                controller: _scrollController,
+                thumbVisibility: true,
+                thickness: 4,
+                radius: const Radius.circular(4),
+                child: ListView.builder(
+                  controller: _scrollController,
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  itemCount: widget.options.length,
+                  itemBuilder: (context, index) {
+                    final option = widget.options[index];
+                    final selected = widget.isSelected(option);
+                    final leading = widget.optionLeading?.call(option);
+                    return InkWell(
+                      onTap: () => widget.onOptionTap(option),
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: 2,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md3,
+                          vertical: AppSpacing.sm + 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.primaryLight
+                              : AppColors.alwaysWhite,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Row(
+                          children: [
+                            if (leading != null) ...[
+                              leading,
                               const SizedBox(width: AppSpacing.sm),
                             ],
-                          ],
-                          Expanded(
-                            child: Text(
-                              optionLabel(option),
-                              style: AppTypography.bodyMdRegular.copyWith(
-                                color: AppColors.black0A0A,
+                            Expanded(
+                              child: Text(
+                                widget.optionLabel(option),
+                                style: AppTypography.bodyMdRegular.copyWith(
+                                  color: AppColors.black0A0A,
+                                ),
                               ),
                             ),
-                          ),
-                          if (selected)
-                            const Icon(
-                              Icons.check_rounded,
-                              size: 16,
-                              color: AppColors.grey700,
-                            ),
-                        ],
+                            if (selected)
+                              const Icon(
+                                Icons.check_rounded,
+                                size: 16,
+                                color: AppColors.black0A0A,
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ),

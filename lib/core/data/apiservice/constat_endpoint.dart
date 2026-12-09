@@ -254,4 +254,6 @@ class Endpoints {
       '$_BaseURLKomship/api/v1/ticket-partner/detail/$ticketId';
   static String get komshipCheckAwb =>
       '$_BaseURLKomship/api/v1/global/check-awb';
+  static String komshipPartnerSla(String awb) =>
+      '$_BaseURLKomship/api/v1/partner/sla/$awb';
 }

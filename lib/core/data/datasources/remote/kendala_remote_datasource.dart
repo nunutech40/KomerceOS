@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:komtim_partner/core/data/apiservice/constat_endpoint.dart';
 import 'package:komtim_partner/core/data/apiservice/dio_client.dart';
 import 'package:komtim_partner/core/data/apiservice/dio_response_parser.dart';
 import 'package:komtim_partner/core/data/datasources/remote/komship_partner_id_resolver.dart';
 import 'package:komtim_partner/core/data/models/awb_history_response.dart';
 import 'package:komtim_partner/core/data/models/customer_service_response.dart';
+import 'package:komtim_partner/core/data/models/partner_sla_response.dart';
 import 'package:komtim_partner/core/data/models/shipment_response.dart';
 import 'package:komtim_partner/core/data/models/ticket_count_response.dart';
 import 'package:komtim_partner/core/data/models/ticket_detail_response.dart';
@@ -19,6 +21,7 @@ abstract class KendalaRemoteDataSource {
   Future<List<CustomerServiceResponse>> getCustomerServices();
   Future<TicketDetailResponse> getTicketDetail(int ticketId);
   Future<AwbCheckResponse> checkAwb(String awb);
+  Future<PartnerSlaResponse> getPartnerSla(String awb);
 }
 
 class KendalaRemoteDataSourceImpl implements KendalaRemoteDataSource {
@@ -44,15 +47,25 @@ class KendalaRemoteDataSourceImpl implements KendalaRemoteDataSource {
 
   @override
   Future<TicketListResponse> getTicketList(TicketListParams params) async {
-    final response = await client.get(
-      Endpoints.komshipTicketList,
-      queryParameters: params.toQueryParameters(),
-    );
-    _throwIfNonMetaError(response.data, 'Gagal mengambil daftar kendala');
-    return responseParser.parseResponse<TicketListResponse>(
-      response,
-      (json) => TicketListResponse.fromJson(json),
-    );
+    try {
+      final response = await client.get(
+        Endpoints.komshipTicketList,
+        queryParameters: params.toQueryParameters(),
+      );
+      if (_isNoDataResponse(response.data)) {
+        return const TicketListResponse();
+      }
+      _throwIfNonMetaError(response.data, 'Gagal mengambil daftar kendala');
+      return responseParser.parseResponse<TicketListResponse>(
+        response,
+        (json) => TicketListResponse.fromJson(json),
+      );
+    } on DioException catch (e) {
+      if (_isNoDataResponse(e.response?.data)) {
+        return const TicketListResponse();
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -125,9 +138,9 @@ class KendalaRemoteDataSourceImpl implements KendalaRemoteDataSource {
 
   @override
   Future<AwbCheckResponse> checkAwb(String awb) async {
-    final response = await client.get(
+    final response = await client.post(
       Endpoints.komshipCheckAwb,
-      queryParameters: {'awb': awb},
+      data: {'awb': awb},
     );
     _throwIfNonMetaError(
       response.data,
@@ -137,6 +150,35 @@ class KendalaRemoteDataSourceImpl implements KendalaRemoteDataSource {
       response,
       (json) => AwbCheckResponse.fromJson(json),
     );
+  }
+
+  @override
+  Future<PartnerSlaResponse> getPartnerSla(String awb) async {
+    try {
+      final response = await client.get(Endpoints.komshipPartnerSla(awb));
+      final body = response.data;
+      if (body is Map) {
+        final code = body['code'];
+        final status = body['status']?.toString().trim().toLowerCase();
+        if ((code is int && code >= 400) ||
+            (status != null && status != 'success') ||
+            body['data'] == null) {
+          return const PartnerSlaResponse();
+        }
+      }
+      return responseParser.parseResponse<PartnerSlaResponse>(
+        response,
+        (json) => PartnerSlaResponse.fromJson(json),
+      );
+    } on DioException {
+      return const PartnerSlaResponse();
+    }
+  }
+
+  bool _isNoDataResponse(dynamic body) {
+    if (body is! Map) return false;
+    final message = body['message']?.toString().trim().toLowerCase();
+    return message == 'no data';
   }
 
   void _throwIfNonMetaError(dynamic body, String fallbackMessage) {

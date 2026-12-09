@@ -6,19 +6,22 @@ enum KendalaTicketStatus {
   belumDiproses,
   sedangDiproses,
   selesai,
+  batal,
 }
 
 extension KendalaTicketStatusX on KendalaTicketStatus {
   String get label {
     switch (this) {
       case KendalaTicketStatus.perluDitindaklanjuti:
-        return 'Perlu Tindak Lanjut';
+        return 'Perlu Ditindaklanjuti';
       case KendalaTicketStatus.belumDiproses:
         return 'Belum Diproses';
       case KendalaTicketStatus.sedangDiproses:
         return 'Sedang Diproses';
       case KendalaTicketStatus.selesai:
         return 'Selesai';
+      case KendalaTicketStatus.batal:
+        return 'Batal';
     }
   }
 
@@ -32,6 +35,8 @@ extension KendalaTicketStatusX on KendalaTicketStatus {
         return const Color(0xFFFFFAB8);
       case KendalaTicketStatus.selesai:
         return const Color(0xFFE6F6EB);
+      case KendalaTicketStatus.batal:
+        return const Color(0xFFF9F9F9);
     }
   }
 
@@ -45,6 +50,8 @@ extension KendalaTicketStatusX on KendalaTicketStatus {
         return AppColors.warningDark;
       case KendalaTicketStatus.selesai:
         return AppColors.successBase;
+      case KendalaTicketStatus.batal:
+        return AppColors.grey700;
     }
   }
 }

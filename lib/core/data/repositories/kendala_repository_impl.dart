@@ -4,6 +4,7 @@ import 'package:komtim_partner/core/data/datasources/remote/kendala_remote_datas
 import 'package:komtim_partner/core/data/repositories/base_repository.dart';
 import 'package:komtim_partner/core/domain/entities/awb_history_model.dart';
 import 'package:komtim_partner/core/domain/entities/customer_service_model.dart';
+import 'package:komtim_partner/core/domain/entities/partner_sla_model.dart';
 import 'package:komtim_partner/core/domain/entities/shipment_model.dart';
 import 'package:komtim_partner/core/domain/entities/ticket_count_model.dart';
 import 'package:komtim_partner/core/domain/entities/ticket_detail_model.dart';
@@ -70,6 +71,14 @@ class KendalaRepositoryImpl extends BaseRepository
   Future<Either<Failure, AwbCheckModel>> checkAwb(String awb) {
     return executeEither<AwbCheckModel>(() async {
       final response = await remoteDataSource.checkAwb(awb);
+      return response.toEntity();
+    });
+  }
+
+  @override
+  Future<Either<Failure, PartnerSlaModel>> getPartnerSla(String awb) {
+    return executeEither<PartnerSlaModel>(() async {
+      final response = await remoteDataSource.getPartnerSla(awb);
       return response.toEntity();
     });
   }

@@ -12,6 +12,7 @@ import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/k
 import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_summary_bloc.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/view/detail_kendala_page.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_filter_bottom_sheet.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_shimmer.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_status_badge.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_summary_card.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_ticket_card.dart';
@@ -83,6 +84,8 @@ class _KendalaPageState extends State<KendalaPage> {
         return 2;
       case KendalaTicketStatus.selesai:
         return 3;
+      case KendalaTicketStatus.batal:
+        return 4;
       case null:
         return null;
     }
@@ -98,6 +101,8 @@ class _KendalaPageState extends State<KendalaPage> {
         return KendalaTicketStatus.sedangDiproses;
       case 3:
         return KendalaTicketStatus.selesai;
+      case 4:
+        return KendalaTicketStatus.batal;
       default:
         return KendalaTicketStatus.belumDiproses;
     }
@@ -250,6 +255,8 @@ class _KendalaPageState extends State<KendalaPage> {
     final filterBloc = context.read<KendalaFilterBloc>();
     if (filterBloc.state.status == KendalaFilterStatus.initial ||
         filterBloc.state.status == KendalaFilterStatus.error ||
+        filterBloc.state.shipments.isEmpty ||
+        filterBloc.state.ticketTypes.isEmpty ||
         (_shouldShowSoldByFilter &&
             filterBloc.state.customerServices.isEmpty)) {
       filterBloc.add(FetchKendalaFilterOptionsEvent(
@@ -260,6 +267,7 @@ class _KendalaPageState extends State<KendalaPage> {
     final result = await KendalaFilterBottomSheet.show(
       context,
       initialFilter: _activeFilter,
+      filterBloc: filterBloc,
       courierOptions: filterBloc.state.shipments,
       ticketTypeOptions: filterBloc.state.ticketTypes,
       soldByOptions: filterBloc.state.customerServices,
@@ -283,7 +291,7 @@ class _KendalaPageState extends State<KendalaPage> {
       description:
           'Terjadi kendala saat mengambil data. Silakan muat ulang halaman untuk mencoba kembali.',
       image: const DsAppImage(
-        source: 'assets/images/team/empty_state_feed.svg',
+        source: 'assets/images/superapp/setting/bank_account_empty.svg',
         width: 180,
         height: 180,
       ),
@@ -303,74 +311,184 @@ class _KendalaPageState extends State<KendalaPage> {
     return Scaffold(
       backgroundColor: AppColors.alwaysWhite,
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md3,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Kendala',
-                    style: AppTypography.headingSm.copyWith(
-                      color: AppColors.black0A0A,
-                      fontWeight: FontWeight.w700,
+        child: BlocBuilder<KendalaListBloc, KendalaListState>(
+          builder: (context, listState) {
+            final isLoadedEmpty = _viewMode == KendalaViewMode.loaded &&
+                listState.status == KendalaListStatus.loaded &&
+                listState.items.isEmpty;
+            final isSearchEmpty = isLoadedEmpty && _isSearchActive;
+            final isFilterEmpty =
+                isLoadedEmpty && !_isSearchActive && _activeFilter.hasActiveFilter;
+            final isFullScreenEmpty = isLoadedEmpty &&
+                !_isSearchActive &&
+                !_activeFilter.hasActiveFilter &&
+                _selectedSummaryStatus == null;
+
+            if (isSearchEmpty) {
+              return _buildCenteredFullScreenState(
+                const DsEmptyState(
+                  imagePath:
+                      'assets/images/superapp/setting/illustration_profile_save_confirmation.svg',
+                  title: 'Tidak ada hasil ditemukan',
+                  description:
+                      'Tidak ada hasil untuk nomor resi yang kamu cari.',
+                ),
+              );
+            }
+
+            if (isFilterEmpty) {
+              return _buildCenteredFullScreenState(
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const DsEmptyState(
+                      imagePath:
+                          'assets/images/superapp/setting/bank_account_empty.svg',
+                      title: 'Tidak ada hasil ditemukan',
+                      description:
+                          'Tidak ada hasil sesuai filter yang diterapkan.',
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Daftar tiket kendala yang kamu ajukan.',
-                    style: AppTypography.bodySmRegular.copyWith(
-                      color: AppColors.textDark,
+                    SizedBox(
+                      width: 140,
+                      child: DsButton(
+                        text: 'Reset Filter',
+                        height: 40,
+                        borderRadius: AppRadius.md,
+                        textStyle: AppTypography.bodySmSemiBold.copyWith(
+                          color: AppColors.alwaysWhite,
+                        ),
+                        onPressed: _resetActiveFilter,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DsSearchField(
-                          controller: _searchController,
-                          hintText: 'Cari nomor resi...',
-                          onChanged: _onSearchChanged,
-                          onSubmitted: _onSearchSubmitted,
-                          suffixIcon: _searchQuery.isNotEmpty
-                              ? IconButton(
-                                  onPressed: _clearSearch,
-                                  icon: const Icon(
-                                    Icons.close_rounded,
-                                    size: 18,
-                                    color: AppColors.grey600,
-                                  ),
-                                )
-                              : null,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      DsSquareIconButton(
-                        isActive: _activeFilter.hasActiveFilter,
-                        customIcon: SvgPicture.asset(
-                          'assets/images/superapp/ic_filter.svg',
-                          width: 20,
-                          height: 20,
-                        ),
-                        onTap: _openFilterSheet,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: _buildBody(),
-            ),
-          ],
+                  ],
+                ),
+                enableRefresh: false,
+              );
+            }
+
+            if (isFullScreenEmpty) {
+              return _buildCenteredFullScreenState(
+                const DsEmptyState(
+                  imagePath:
+                      'assets/images/superapp/setting/bank_account_empty.svg',
+                  title: 'Tidak ada data kendala',
+                  description: 'Saat ini belum ada data kendala di akun kamu',
+                ),
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: _buildBody(),
+                ),
+              ],
+            );
+          },
         ),
+      ),
+    );
+  }
+
+  Widget _buildCenteredFullScreenState(
+    Widget content, {
+    bool enableRefresh = true,
+  }) {
+    final centeredContent = enableRefresh
+        ? RefreshIndicator(
+            color: AppColors.primaryBase,
+            edgeOffset: 136,
+            onRefresh: _handleRefresh,
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Center(child: content),
+                ),
+              ),
+            ),
+          )
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Center(child: content),
+          );
+
+    return Stack(
+      children: [
+        Positioned.fill(child: centeredContent),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _buildHeader(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md3,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Kendala',
+            style: AppTypography.headingSm.copyWith(
+              color: AppColors.black0A0A,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Daftar tiket kendala yang kamu ajukan.',
+            style: AppTypography.bodySmRegular.copyWith(
+              color: AppColors.textDark,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: DsSearchField(
+                  controller: _searchController,
+                  hintText: 'Cari nomor resi...',
+                  onChanged: _onSearchChanged,
+                  onSubmitted: _onSearchSubmitted,
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          onPressed: _clearSearch,
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: AppColors.grey600,
+                          ),
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              DsSquareIconButton(
+                isActive: _activeFilter.hasActiveFilter,
+                customIcon: SvgPicture.asset(
+                  'assets/images/superapp/ic_filter.svg',
+                  width: 20,
+                  height: 20,
+                ),
+                onTap: _openFilterSheet,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -383,7 +501,7 @@ class _KendalaPageState extends State<KendalaPage> {
           child: SizedBox(
             height: 460,
             child: DsEmptyState(
-              imagePath: 'assets/images/team/empty_state_feed.svg',
+              imagePath: 'assets/images/superapp/setting/bank_account_empty.svg',
               title: 'Tidak ada data kendala',
               description: 'Saat ini belum ada data kendala di akun kamu',
             ),
@@ -397,7 +515,7 @@ class _KendalaPageState extends State<KendalaPage> {
             children: [
               const SizedBox(height: AppSpacing.lg),
               const DsEmptyState(
-                imagePath: 'assets/images/team/empty_state_feed.svg',
+                imagePath: 'assets/images/superapp/setting/bank_account_empty.svg',
                 title: 'Tidak ada data kendala',
                 description:
                     'Saat ini belum ada data kendala di akun kamu, atau coba refresh halaman.',
@@ -436,13 +554,19 @@ class _KendalaPageState extends State<KendalaPage> {
                   final tickets =
                       listState.items.map(_mapToCardItem).toList();
                   final isInitialLoading =
-                      listState.status == KendalaListStatus.loading &&
-                          listState.items.isEmpty;
+                      listState.status == KendalaListStatus.initial ||
+                          listState.status == KendalaListStatus.loading;
+                  final isSummaryInitialLoading = (summary == null &&
+                          (summaryState.status ==
+                                  KendalaSummaryStatus.initial ||
+                              summaryState.status ==
+                                  KendalaSummaryStatus.loading)) ||
+                      (isInitialLoading && summaryTotal == 0);
                   final isListError =
                       listState.status == KendalaListStatus.error &&
                           listState.items.isEmpty;
 
-                if (isListError && summaryState.data == null) {
+                if (isListError) {
                   return SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
@@ -451,7 +575,7 @@ class _KendalaPageState extends State<KendalaPage> {
                       children: [
                         const SizedBox(height: AppSpacing.lg),
                         const DsEmptyState(
-                          imagePath: 'assets/images/team/empty_state_feed.svg',
+                          imagePath: 'assets/images/superapp/setting/bank_account_empty.svg',
                           title: 'Tidak ada data kendala',
                           description:
                               'Saat ini belum ada data kendala di akun kamu, atau coba refresh halaman.',
@@ -479,7 +603,7 @@ class _KendalaPageState extends State<KendalaPage> {
                     child: SizedBox(
                       height: 460,
                       child: DsEmptyState(
-                        imagePath: 'assets/images/team/empty_state_feed.svg',
+                        imagePath: 'assets/images/superapp/setting/bank_account_empty.svg',
                         title: 'Tidak ada hasil ditemukan',
                         description:
                             'Tidak ada hasil untuk nomor resi yang kamu cari.',
@@ -499,7 +623,7 @@ class _KendalaPageState extends State<KendalaPage> {
                       children: [
                         const SizedBox(height: AppSpacing.lg),
                         const DsEmptyState(
-                          imagePath: 'assets/images/team/empty_state_feed.svg',
+                          imagePath: 'assets/images/superapp/setting/bank_account_empty.svg',
                           title: 'Tidak ada hasil ditemukan',
                           description:
                               'Tidak ada hasil sesuai filter yang diterapkan.',
@@ -525,6 +649,43 @@ class _KendalaPageState extends State<KendalaPage> {
                     listState.status == KendalaListStatus.loaded
                         ? listState.total
                         : summaryTotal;
+                final isListEmpty =
+                    !isInitialLoading && !isListError && tickets.isEmpty;
+
+                if (isListEmpty && _selectedSummaryStatus == null) {
+                  return RefreshIndicator(
+                    color: AppColors.primaryBase,
+                    onRefresh: _handleRefresh,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: const Center(
+                            child: DsEmptyState(
+                              imagePath:
+                                  'assets/images/superapp/setting/bank_account_empty.svg',
+                              title: 'Tidak ada data kendala',
+                              description:
+                                  'Saat ini belum ada data kendala di akun kamu',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                final showSummary = !_isSearchActive &&
+                    !isFiltering &&
+                    !(isListEmpty && _selectedSummaryStatus == null);
+                final showListHeader =
+                    !_isSearchActive && !isInitialLoading && tickets.isNotEmpty;
 
                 return RefreshIndicator(
                   color: AppColors.primaryBase,
@@ -539,30 +700,39 @@ class _KendalaPageState extends State<KendalaPage> {
                       AppSpacing.lg,
                     ),
                     children: [
-                      if (!_isSearchActive && !isFiltering) ...[
-                        KendalaSummaryCard(
-                          totalTickets: summaryTotal,
-                          perluDitindaklanjutiCount:
-                              summary?.perluTindakLanjut ?? 0,
-                          belumDiprosesCount: summary?.belumDiproses ?? 0,
-                          sedangDiprosesCount: summary?.sedangDiproses ?? 0,
-                          selesaiCount: summary?.selesaiCount ?? 0,
-                          selectedStatus: _selectedSummaryStatus,
-                          onTotalTap: () {
-                            setState(() => _selectedSummaryStatus = null);
-                            _fetchList();
-                          },
-                          onStatusTap: (status) {
-                            final nextStatus =
-                                _selectedSummaryStatus == status ? null : status;
-                            setState(
-                                () => _selectedSummaryStatus = nextStatus);
-                            _fetchList();
-                          },
-                        ),
+                      if (showSummary) ...[
+                        if (isSummaryInitialLoading)
+                          const KendalaSummaryShimmer()
+                        else
+                          KendalaSummaryCard(
+                            totalTickets: summaryTotal,
+                            perluDitindaklanjutiCount:
+                                summary?.perluTindakLanjut ?? 0,
+                            belumDiprosesCount: summary?.belumDiproses ?? 0,
+                            sedangDiprosesCount: summary?.sedangDiproses ?? 0,
+                            selesaiCount: summary?.selesaiCount ?? 0,
+                            selectedStatus: _selectedSummaryStatus,
+                            onTotalTap: () {
+                              setState(() => _selectedSummaryStatus = null);
+                              _fetchList();
+                            },
+                            onStatusTap: (status) {
+                              final nextStatus =
+                                  _selectedSummaryStatus == status
+                                      ? null
+                                      : status;
+                              setState(
+                                  () => _selectedSummaryStatus = nextStatus);
+                              _fetchList();
+                            },
+                          ),
                         const SizedBox(height: AppSpacing.lg3),
                       ],
-                      if (!_isSearchActive) ...[
+                      if (isInitialLoading && !_isSearchActive) ...[
+                        const KendalaListHeaderShimmer(),
+                        const SizedBox(height: AppSpacing.md3),
+                      ],
+                      if (showListHeader) ...[
                         Row(
                           children: [
                             Expanded(
@@ -596,22 +766,13 @@ class _KendalaPageState extends State<KendalaPage> {
                         const SizedBox(height: AppSpacing.md3),
                       ],
                       if (isInitialLoading)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: AppSpacing.xl,
-                          ),
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.primaryBase,
-                            ),
-                          ),
-                        )
+                        const KendalaTicketListShimmer()
                       else if (isListError)
                         Column(
                           children: [
                             const DsEmptyState(
                               imagePath:
-                                  'assets/images/team/empty_state_feed.svg',
+                                  'assets/images/superapp/setting/bank_account_empty.svg',
                               title: 'Tidak ada data kendala',
                               description:
                                   'Saat ini belum ada data kendala di akun kamu, atau coba refresh halaman.',
@@ -630,7 +791,8 @@ class _KendalaPageState extends State<KendalaPage> {
                         )
                       else if (tickets.isEmpty)
                         const DsEmptyState(
-                          imagePath: 'assets/images/team/empty_state_feed.svg',
+                          imagePath:
+                              'assets/images/superapp/setting/bank_account_empty.svg',
                           title: 'Tidak ada data kendala',
                           description:
                               'Saat ini belum ada data kendala di akun kamu',

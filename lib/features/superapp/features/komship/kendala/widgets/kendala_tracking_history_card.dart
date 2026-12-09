@@ -8,6 +8,16 @@ enum KendalaTrackingStepStatus {
   info,
 }
 
+class KendalaTrackingEvidence {
+  const KendalaTrackingEvidence({
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+}
+
 class KendalaTrackingStep {
   const KendalaTrackingStep({
     required this.title,
@@ -16,6 +26,7 @@ class KendalaTrackingStep {
     this.description,
     this.evidenceLabel,
     this.onEvidenceTap,
+    this.evidences = const [],
   });
 
   final String title;
@@ -24,6 +35,7 @@ class KendalaTrackingStep {
   final String? description;
   final String? evidenceLabel;
   final VoidCallback? onEvidenceTap;
+  final List<KendalaTrackingEvidence> evidences;
 }
 
 class KendalaTrackingHistoryCard extends StatelessWidget {
@@ -98,7 +110,7 @@ class KendalaTrackingHistoryCard extends StatelessWidget {
           if (steps.isEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
             const DsEmptyState(
-              imagePath: 'assets/images/team/empty_state_feed.svg',
+              imagePath: 'assets/images/superapp/setting/bank_account_empty.svg',
               imageWidth: 160,
               imageHeight: 140,
               title: '',
@@ -138,12 +150,16 @@ class KendalaTrackingHistoryCard extends StatelessWidget {
                           ),
                           if (!isLast)
                             Expanded(
-                              child: Container(
-                                width: 1.5,
-                                margin: const EdgeInsets.symmetric(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
                                   vertical: AppSpacing.xs,
                                 ),
-                                color: AppColors.grey200,
+                                child: CustomPaint(
+                                  size: const Size(1.5, double.infinity),
+                                  painter: _DashedVerticalLinePainter(
+                                    color: AppColors.grey200,
+                                  ),
+                                ),
                               ),
                             ),
                         ],
@@ -179,33 +195,26 @@ class KendalaTrackingHistoryCard extends StatelessWidget {
                                       ),
                                     ),
                                   ],
-                                  if (step.evidenceLabel != null &&
+                                  if (step.evidences.isNotEmpty) ...[
+                                    const SizedBox(height: AppSpacing.xs),
+                                    Wrap(
+                                      spacing: AppSpacing.md,
+                                      runSpacing: AppSpacing.xs,
+                                      children: step.evidences
+                                          .map(
+                                            (evidence) => _EvidenceLink(
+                                              label: evidence.label,
+                                              onTap: evidence.onTap,
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ] else if (step.evidenceLabel != null &&
                                       step.evidenceLabel!.trim().isNotEmpty) ...[
                                     const SizedBox(height: AppSpacing.xs),
-                                    GestureDetector(
+                                    _EvidenceLink(
+                                      label: step.evidenceLabel!,
                                       onTap: step.onEvidenceTap,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            step.evidenceLabel!,
-                                            style: AppTypography.bodySmMedium
-                                                .copyWith(
-                                              color: AppColors.secondaryBase,
-                                              decoration:
-                                                  TextDecoration.underline,
-                                              decorationColor:
-                                                  AppColors.secondaryBase,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 2),
-                                          const Icon(
-                                            Icons.north_east_rounded,
-                                            size: 13,
-                                            color: AppColors.secondaryBase,
-                                          ),
-                                        ],
-                                      ),
                                     ),
                                   ],
                                 ],
@@ -214,7 +223,7 @@ class KendalaTrackingHistoryCard extends StatelessWidget {
                             const SizedBox(width: AppSpacing.sm),
                             Text(
                               step.timestamp,
-                              style: AppTypography.bodySmRegular.copyWith(
+                              style: AppTypography.bodySmMedium.copyWith(
                                 color: AppColors.textDark,
                               ),
                             ),
@@ -230,6 +239,72 @@ class KendalaTrackingHistoryCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _EvidenceLink extends StatelessWidget {
+  const _EvidenceLink({
+    required this.label,
+    this.onTap,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: AppTypography.bodySmMedium.copyWith(
+              color: AppColors.secondaryBase,
+              decoration: TextDecoration.underline,
+              decorationColor: AppColors.secondaryBase,
+            ),
+          ),
+          const SizedBox(width: 2),
+          const Icon(
+            Icons.north_east_rounded,
+            size: 13,
+            color: AppColors.secondaryBase,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashedVerticalLinePainter extends CustomPainter {
+  const _DashedVerticalLinePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+
+    const dashHeight = 4.0;
+    const dashGap = 3.0;
+    double y = 0;
+    final x = size.width / 2;
+
+    while (y < size.height) {
+      final endY = (y + dashHeight).clamp(0.0, size.height);
+      canvas.drawLine(Offset(x, y), Offset(x, endY), paint);
+      y += dashHeight + dashGap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedVerticalLinePainter oldDelegate) {
+    return oldDelegate.color != color;
   }
 }
 

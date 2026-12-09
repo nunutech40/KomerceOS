@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:komtim_partner/common/global/design_system/design_system.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-class KendalaRejectionReasonSheet extends StatelessWidget {
+class KendalaRejectionReasonSheet extends StatefulWidget {
   const KendalaRejectionReasonSheet({
     super.key,
     required this.reason,
@@ -32,7 +34,112 @@ class KendalaRejectionReasonSheet extends StatelessWidget {
   }
 
   @override
+  State<KendalaRejectionReasonSheet> createState() =>
+      _KendalaRejectionReasonSheetState();
+}
+
+class _KendalaRejectionReasonSheetState
+    extends State<KendalaRejectionReasonSheet> {
+  static final RegExp _urlRegex = RegExp(
+    r'https?:\/\/[^\s<>"\)\]]+',
+    caseSensitive: false,
+  );
+
+  final List<TapGestureRecognizer> _recognizers = [];
+
+  @override
+  void dispose() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+    super.dispose();
+  }
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  List<InlineSpan> _buildReasonSpans(
+    String text,
+    TextStyle baseStyle,
+    TextStyle linkStyle,
+  ) {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+
+    final spans = <InlineSpan>[];
+    var currentIndex = 0;
+
+    for (final match in _urlRegex.allMatches(text)) {
+      if (match.start > currentIndex) {
+        spans.add(
+          TextSpan(
+            text: text.substring(currentIndex, match.start),
+            style: baseStyle,
+          ),
+        );
+      }
+
+      var url = match.group(0) ?? '';
+      var trailing = '';
+      while (url.isNotEmpty && '.,;:!?'.contains(url[url.length - 1])) {
+        trailing = url[url.length - 1] + trailing;
+        url = url.substring(0, url.length - 1);
+      }
+
+      if (url.isNotEmpty) {
+        final recognizer = TapGestureRecognizer()
+          ..onTap = () => _openUrl(url);
+        _recognizers.add(recognizer);
+        spans.add(
+          TextSpan(
+            text: url,
+            style: linkStyle,
+            recognizer: recognizer,
+          ),
+        );
+      }
+
+      if (trailing.isNotEmpty) {
+        spans.add(TextSpan(text: trailing, style: baseStyle));
+      }
+
+      currentIndex = match.end;
+    }
+
+    if (currentIndex < text.length) {
+      spans.add(
+        TextSpan(
+          text: text.substring(currentIndex),
+          style: baseStyle,
+        ),
+      );
+    }
+
+    if (spans.isEmpty) {
+      spans.add(TextSpan(text: text, style: baseStyle));
+    }
+
+    return spans;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final baseStyle = AppTypography.bodySmRegular.copyWith(
+      color: AppColors.black,
+      height: 1.5,
+    );
+    final linkStyle = AppTypography.bodySmMedium.copyWith(
+      color: AppColors.secondaryBase,
+      height: 1.5,
+      decoration: TextDecoration.underline,
+      decorationColor: AppColors.secondaryBase,
+    );
     return Container(
       decoration: BoxDecoration(
         color: AppColors.bgPopup,
@@ -96,19 +203,23 @@ class KendalaRejectionReasonSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  reason,
-                  style: AppTypography.bodySmRegular.copyWith(
-                    color: AppColors.black,
-                    height: 1.5,
+                Text.rich(
+                  TextSpan(
+                    children: _buildReasonSpans(
+                      widget.reason,
+                      baseStyle,
+                      linkStyle,
+                    ),
                   ),
                 ),
-                if (evidenceUrl != null && evidenceUrl!.trim().isNotEmpty) ...[
+                if (widget.evidenceUrl != null &&
+                    widget.evidenceUrl!.trim().isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.md),
                   GestureDetector(
-                    onTap: onEvidenceTap,
+                    onTap: widget.onEvidenceTap ??
+                        () => _openUrl(widget.evidenceUrl!),
                     child: Text(
-                      evidenceUrl!,
+                      widget.evidenceUrl!,
                       style: AppTypography.bodySmMedium.copyWith(
                         color: AppColors.secondaryBase,
                         decoration: TextDecoration.underline,
