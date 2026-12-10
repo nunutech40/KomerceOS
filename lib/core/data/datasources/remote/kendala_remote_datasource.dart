@@ -22,6 +22,7 @@ abstract class KendalaRemoteDataSource {
   Future<TicketDetailResponse> getTicketDetail(int ticketId);
   Future<AwbCheckResponse> checkAwb(String awb);
   Future<PartnerSlaResponse> getPartnerSla(String awb);
+  Future<bool> getIsTrackingSales();
 }
 
 class KendalaRemoteDataSourceImpl implements KendalaRemoteDataSource {
@@ -173,6 +174,25 @@ class KendalaRemoteDataSourceImpl implements KendalaRemoteDataSource {
     } on DioException {
       return const PartnerSlaResponse();
     }
+  }
+
+  @override
+  Future<bool> getIsTrackingSales() async {
+    final response = await client.get(Endpoints.komshipIsTrackingSales);
+    return responseParser.parseResponse<bool>(
+      response,
+      (json) {
+        if (json is! Map) return false;
+        final value = json['is_tracking_sales'];
+        if (value is bool) return value;
+        if (value is num) return value != 0;
+        if (value is String) {
+          final normalized = value.trim().toLowerCase();
+          return normalized == 'true' || normalized == '1';
+        }
+        return false;
+      },
+    );
   }
 
   bool _isNoDataResponse(dynamic body) {

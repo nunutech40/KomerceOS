@@ -82,5 +82,10 @@ class KendalaRepositoryImpl extends BaseRepository
       return response.toEntity();
     });
   }
+
+  @override
+  Future<Either<Failure, bool>> getIsTrackingSales() {
+    return executeEither<bool>(() => remoteDataSource.getIsTrackingSales());
+  }
 }
 

@@ -562,18 +562,8 @@ class AppRouter {
                 ..add(const FetchKendalaListEvent()),
             ),
             BlocProvider(
-              create: (context) {
-                final isTrackingSales = context
-                        .read<SuperappProfileBloc>()
-                        .state
-                        .displayProfile
-                        ?.partnerIsTrackingSales ==
-                    true;
-                return di.locator<KendalaFilterBloc>()
-                  ..add(FetchKendalaFilterOptionsEvent(
-                    includeCustomerServices: isTrackingSales,
-                  ));
-              },
+              create: (_) => di.locator<KendalaFilterBloc>()
+                ..add(const FetchKendalaFilterOptionsEvent()),
             ),
           ],
           child: const KendalaPage(),

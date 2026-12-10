@@ -19,5 +19,6 @@ abstract class KendalaRepository {
   Future<Either<Failure, TicketDetailModel>> getTicketDetail(int ticketId);
   Future<Either<Failure, AwbCheckModel>> checkAwb(String awb);
   Future<Either<Failure, PartnerSlaModel>> getPartnerSla(String awb);
+  Future<Either<Failure, bool>> getIsTrackingSales();
 }
 

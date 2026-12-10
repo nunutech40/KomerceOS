@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
-import 'package:komtim_partner/common/global/bloc/superapp_profile/superapp_profile_bloc.dart';
 import 'package:komtim_partner/common/global/design_system/design_system.dart';
 import 'package:komtim_partner/common/global/router/app_router.dart';
 import 'package:komtim_partner/common/global/router/router_utils.dart';
@@ -243,25 +242,14 @@ class _KendalaPageState extends State<KendalaPage> {
 
   bool get _shouldShowSoldByFilter {
     if (widget.showSoldByFilter != null) return widget.showSoldByFilter!;
-    return context
-            .read<SuperappProfileBloc>()
-            .state
-            .displayProfile
-            ?.partnerIsTrackingSales ==
-        true;
+    return context.read<KendalaFilterBloc>().state.isTrackingSales;
   }
 
   Future<void> _openFilterSheet() async {
     final filterBloc = context.read<KendalaFilterBloc>();
     if (filterBloc.state.status == KendalaFilterStatus.initial ||
-        filterBloc.state.status == KendalaFilterStatus.error ||
-        filterBloc.state.shipments.isEmpty ||
-        filterBloc.state.ticketTypes.isEmpty ||
-        (_shouldShowSoldByFilter &&
-            filterBloc.state.customerServices.isEmpty)) {
-      filterBloc.add(FetchKendalaFilterOptionsEvent(
-        includeCustomerServices: _shouldShowSoldByFilter,
-      ));
+        filterBloc.state.status == KendalaFilterStatus.error) {
+      filterBloc.add(const FetchKendalaFilterOptionsEvent());
     }
 
     final result = await KendalaFilterBottomSheet.show(

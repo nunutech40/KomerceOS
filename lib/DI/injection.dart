@@ -109,6 +109,7 @@ import 'package:komtim_partner/core/domain/usecases/withdraw_kompoin_use_case.da
 import 'package:komtim_partner/core/domain/usecases/check_awb_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/get_partner_sla_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/get_customer_services_use_case.dart';
+import 'package:komtim_partner/core/domain/usecases/get_is_tracking_sales_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/get_shipments_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/get_ticket_count_use_case.dart';
 import 'package:komtim_partner/core/domain/usecases/get_ticket_detail_use_case.dart';
@@ -271,6 +272,7 @@ Future<void> initDependencies() async {
             getTicketTypesUseCase: locator(),
             getShipmentsUseCase: locator(),
             getCustomerServicesUseCase: locator(),
+            getIsTrackingSalesUseCase: locator(),
           ));
   locator.registerFactory(
       () => KendalaDetailBloc(
@@ -484,6 +486,7 @@ Future<void> initDependencies() async {
   locator.registerLazySingleton(() => GetTicketTypesUseCase(locator()));
   locator.registerLazySingleton(() => GetShipmentsUseCase(locator()));
   locator.registerLazySingleton(() => GetCustomerServicesUseCase(locator()));
+  locator.registerLazySingleton(() => GetIsTrackingSalesUseCase(locator()));
   locator.registerLazySingleton(() => GetTicketDetailUseCase(locator()));
   locator.registerLazySingleton(() => CheckAwbUseCase(locator()));
   locator.registerLazySingleton(() => GetPartnerSlaUseCase(locator()));

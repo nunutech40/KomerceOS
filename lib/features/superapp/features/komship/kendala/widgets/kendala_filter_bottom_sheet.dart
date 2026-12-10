@@ -5,6 +5,7 @@ import 'package:komtim_partner/core/domain/entities/customer_service_model.dart'
 import 'package:komtim_partner/core/domain/entities/shipment_model.dart';
 import 'package:komtim_partner/core/domain/entities/ticket_type_model.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/bloc/kendala_filter_bloc.dart';
+import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_filter_shimmer.dart';
 import 'package:komtim_partner/features/superapp/features/komship/kendala/widgets/kendala_status_badge.dart';
 
 class KendalaFilterData {
@@ -303,6 +304,11 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
         (filterState != null && filterState.customerServices.isNotEmpty)
             ? filterState.customerServices
             : widget.soldByOptions;
+    final showSoldBy = filterState?.isTrackingSales ?? widget.showSoldBy;
+    final isLoadingOptions = filterState?.status == KendalaFilterStatus.loading;
+    final showOptionsShimmer = isLoadingOptions &&
+        courierOptions.isEmpty &&
+        ticketTypeOptions.isEmpty;
 
     final bottomInset = MediaQuery.of(context).viewPadding.bottom;
     final canReset = _draftFilter.hasActiveFilter;
@@ -369,9 +375,11 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
                 AppSpacing.md,
                 AppSpacing.md,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+              child: showOptionsShimmer
+                  ? const KendalaFilterShimmer()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                   Text(
                     'Pengiriman',
                     style: AppTypography.bodyMdSemiBold.copyWith(
@@ -465,7 +473,7 @@ class _KendalaFilterBottomSheetState extends State<KendalaFilterBottomSheet> {
                       ),
                     ],
                   ),
-                  if (widget.showSoldBy) ...[
+                  if (showSoldBy) ...[
                     const SizedBox(height: AppSpacing.md),
                     Text(
                       'Terjual Oleh',
