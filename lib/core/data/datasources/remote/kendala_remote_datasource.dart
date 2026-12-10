@@ -105,13 +105,23 @@ class KendalaRemoteDataSourceImpl implements KendalaRemoteDataSource {
 
   @override
   Future<List<CustomerServiceResponse>> getCustomerServices() async {
-    final partnerId = await partnerIdResolver.resolve();
+    final partnerId = await partnerIdResolver.resolveFromKomshipProfile();
     final response =
         await client.get(Endpoints.komshipCustomerServices(partnerId));
-    _throwIfNonMetaError(
-      response.data,
-      'Gagal mengambil daftar customer service',
-    );
+    final body = response.data;
+    // Endpoint customer-services dari BE mengembalikan `"status": "failed"`
+    // walau `"code": 200` dan `"data"` berisi List valid, jadi validasi
+    // berdasarkan `code == 200` dan `data is List`.
+    if (body is Map) {
+      final code = body['code'];
+      final isSuccessCode = code == 200 || code == '200';
+      if (!isSuccessCode || body['data'] is! List) {
+        _throwIfNonMetaError(
+          body,
+          'Gagal mengambil daftar customer service',
+        );
+      }
+    }
     return responseParser.parseResponse<List<CustomerServiceResponse>>(
       response,
       (json) {

@@ -645,64 +645,81 @@ class _MultiSelectDropdownFieldState<T>
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              child: Scrollbar(
-                controller: _scrollController,
-                thumbVisibility: true,
-                thickness: 4,
-                radius: const Radius.circular(4),
-                child: ListView.builder(
-                  controller: _scrollController,
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  itemCount: widget.options.length,
-                  itemBuilder: (context, index) {
-                    final option = widget.options[index];
-                    final selected = widget.isSelected(option);
-                    final leading = widget.optionLeading?.call(option);
-                    return InkWell(
-                      onTap: () => widget.onOptionTap(option),
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
-                          vertical: 2,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md3,
-                          vertical: AppSpacing.sm + 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.primaryLight
-                              : AppColors.alwaysWhite,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                        child: Row(
-                          children: [
-                            if (leading != null) ...[
-                              leading,
-                              const SizedBox(width: AppSpacing.sm),
-                            ],
-                            Expanded(
-                              child: Text(
-                                widget.optionLabel(option),
-                                style: AppTypography.bodyMdRegular.copyWith(
-                                  color: AppColors.black0A0A,
-                                ),
-                              ),
-                            ),
-                            if (selected)
-                              const Icon(
-                                Icons.check_rounded,
-                                size: 16,
-                                color: AppColors.black0A0A,
-                              ),
-                          ],
+              child: widget.options.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md3,
+                        vertical: AppSpacing.md,
+                      ),
+                      child: Text(
+                        'Tidak ada data',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.bodySmRegular.copyWith(
+                          color: AppColors.grey600,
                         ),
                       ),
-                    );
-                  },
-                ),
-              ),
+                    )
+                  : Scrollbar(
+                      controller: _scrollController,
+                      thumbVisibility: true,
+                      thickness: 4,
+                      radius: const Radius.circular(4),
+                      child: ListView.builder(
+                        controller: _scrollController,
+                        shrinkWrap: true,
+                        padding:
+                            const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                        itemCount: widget.options.length,
+                        itemBuilder: (context, index) {
+                          final option = widget.options[index];
+                          final selected = widget.isSelected(option);
+                          final leading = widget.optionLeading?.call(option);
+                          return InkWell(
+                            onTap: () => widget.onOptionTap(option),
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                                vertical: 2,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md3,
+                                vertical: AppSpacing.sm + 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? AppColors.primaryLight
+                                    : AppColors.alwaysWhite,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.sm),
+                              ),
+                              child: Row(
+                                children: [
+                                  if (leading != null) ...[
+                                    leading,
+                                    const SizedBox(width: AppSpacing.sm),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      widget.optionLabel(option),
+                                      style:
+                                          AppTypography.bodyMdRegular.copyWith(
+                                        color: AppColors.black0A0A,
+                                      ),
+                                    ),
+                                  ),
+                                  if (selected)
+                                    const Icon(
+                                      Icons.check_rounded,
+                                      size: 16,
+                                      color: AppColors.black0A0A,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
             ),
           ),
         ],

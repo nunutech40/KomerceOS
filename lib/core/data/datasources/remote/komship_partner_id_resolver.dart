@@ -13,19 +13,44 @@ class KomshipPartnerIdResolver {
 
   int? _cached;
   String? _cachedFor;
+  Future<int>? _inFlight;
+  String? _inFlightFor;
 
   Future<int> resolve() async {
     final profile = await sharedPref.getProfileResponse();
     final stored = profile?.partnerId;
     if (stored != null && stored > 0) return stored;
 
+    return resolveFromKomshipProfile();
+  }
+
+  /// Resolves Komship `partner_id` directly from `POST /api/v1/my-profile`,
+  /// skipping `SharedPref.profile.partnerId` (which stores Super App `user_id`),
+  /// cached per access token.
+  Future<int> resolveFromKomshipProfile() async {
     final token = await sharedPref.getAccessToken();
     if (_cached != null && _cachedFor == token) return _cached!;
+    if (_inFlight != null && _inFlightFor == token) return _inFlight!;
 
+    final future = _fetchFromKomshipProfile(token);
+    _inFlight = future;
+    _inFlightFor = token;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlight, future)) {
+        _inFlight = null;
+        _inFlightFor = null;
+      }
+    }
+  }
+
+  Future<int> _fetchFromKomshipProfile(String? token) async {
     final response = await client.post(Endpoints.komshipProfile);
     final body = response.data;
     final data = body is Map ? body['data'] : null;
-    final id = data is Map ? num.tryParse('${data['partner_id']}')?.toInt() : null;
+    final id =
+        data is Map ? num.tryParse('${data['partner_id']}')?.toInt() : null;
     if (id == null || id <= 0) {
       throw StateError('Data partner Komship tidak tersedia.');
     }
