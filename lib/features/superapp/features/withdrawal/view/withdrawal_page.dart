@@ -738,17 +738,30 @@ class WithdrawalResultPage extends StatelessWidget {
               const SizedBox(height: 24),
               DsButton(
                   text: 'Lihat Riwayat Penarikan',
-                  onPressed: () =>
-                      Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) =>
-                            const KompayMutationPage(backToHome: true),
-                      ))),
+                  onPressed: () {
+                    if (!failed) {
+                      context
+                          .read<SuperappProfileBloc>()
+                          .add(const FetchSuperappProfileEvent());
+                    }
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) =>
+                          const KompayMutationPage(backToHome: true),
+                    ));
+                  }),
               const SizedBox(height: 16),
               TextButton(
-                  onPressed: () => failed
-                      ? Navigator.of(context).pop()
-                      : Navigator.of(context)
-                          .popUntil((route) => route.isFirst),
+                  onPressed: () {
+                    if (failed) {
+                      Navigator.of(context).pop();
+                    } else {
+                      context
+                          .read<SuperappProfileBloc>()
+                          .add(const FetchSuperappProfileEvent());
+                      Navigator.of(context)
+                          .popUntil((route) => route.isFirst);
+                    }
+                  },
                   child: const Text('Kembali')),
               const Spacer(),
             ],

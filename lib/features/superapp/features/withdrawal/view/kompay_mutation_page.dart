@@ -173,7 +173,12 @@ class _KompayMutationPageState extends State<KompayMutationPage> {
             ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _reload,
+          onRefresh: () {
+            context
+                .read<SuperappProfileBloc>()
+                .add(const FetchSuperappProfileEvent());
+            return _reload();
+          },
           child: ListView(
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
